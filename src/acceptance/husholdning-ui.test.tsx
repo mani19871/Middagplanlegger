@@ -76,7 +76,7 @@ describe('Handleliste: «Andre varer»', () => {
   const ctx = { catalog, settings: { ...defaultSettings, offerChains: ['KIWI'] } };
   const basket = buildBasket(slots, ['demoA'], ctx);
   const list = (s: AppState, m = matches) => html(ListView, {
-    state: s, update: noop, record: noop, week: W, basket, offerTotal: totalWithOffers(basket, [], W, s.settings), approvedHints: 0, syncText: '', houseMatches: m,
+    state: s, update: noop, record: noop, week: W, basket, offerTotal: totalWithOffers(basket, [], W, s.settings), approvedHints: 0, syncText: '', houseMatches: m, shopDay: SHOP,
   });
   const lines = [add(1, 'hus:tjek:a#0', 'Toalettpapir'), add(2, 'hus:tjek:borte#0', 'Batterier')];
   it('egen gruppe med egen sum; varer uten gyldig tilbud uten pris; «Anslått handel» er uendret', () => {

@@ -36,6 +36,10 @@ interface Props {
    * linjene under «Andre varer»; lagres aldri i lista. Uten dem vises linjene uten pris.
    */
   houseMatches?: HouseholdMatch<NormalizedOffer>[];
+  /**
+   * Handledag (ÅÅÅÅ-MM-DD) når `kit` mangler. Uten den og uten `kit` brukes dagens dato (`shopDate()`); tester sender alltid inn en fast dato.
+   */
+  shopDay?: string;
 }
 const statusText: Record<BasketLine['status'], string> = { ordinær: 'Ordinær pris', tilbud: 'Tilbud', estimat: 'Estimert pris', ukjent: 'Ukjent pris' };
 const storeName = (id: string | null) => catalog.stores.find((s) => s.id === id)?.name ?? 'Ukjent butikk';
@@ -58,7 +62,7 @@ const boughtPill = (p: PurchaseState | undefined, l: BasketLine) => {
 };
 const lineText = (l: BasketLine) => (l.productId ? (l.packs > 1 ? `${l.packs} × ${l.productName}` : l.productName!) : `${l.name}: ${amount(l.need, l.unit)}`);
 
-export default function ListView({ state, update, record, week, basket, offerTotal, approvedHints, syncText, kit, houseMatches = [] }: Props) {
+export default function ListView({ state, update, record, week, basket, offerTotal, approvedHints, syncText, kit, houseMatches = [], shopDay }: Props) {
   // Detaljen holder bare varen; linja slås opp i gjeldende kurv ved hver gjengivelse, så et valg eller en synk mens
   // detaljen er åpen aldri gir kjøp på en gammel kopi av linja (f.eks. et utsolgt produkt).
   const [detailKey, setDetailKey] = useState<string | null>(null);
@@ -144,7 +148,7 @@ export default function ListView({ state, update, record, week, basket, offerTot
     </section>
   );
   // «Andre varer» (engine/household.ts): egen sum, aldri med i «Anslått handel», butikksammenligningen eller budsjettet.
-  const houseDay = kit?.ctx.shopDate ?? shopDate();
+  const houseDay = kit?.ctx.shopDate ?? shopDay ?? shopDate();
   const houseLines = useMemo(() => householdListFacts(state.list).lines, [state.list]);
   const house = useMemo(() => householdTotal(houseLines, houseMatches, houseDay, state.settings.offerChains), [houseLines, houseMatches, houseDay, state.settings.offerChains]);
   const houseSection = house.count > 0 && (
@@ -195,7 +199,7 @@ export default function ListView({ state, update, record, week, basket, offerTot
   if (detail) {
     const l = detail;
     const unitPrice = l.costOre !== null && l.packs > 0 ? l.costOre / l.packs : null;
-    const ageNote = staleNote(l.status, l.observed, kit?.ctx.shopDate ?? shopDate());
+    const ageNote = staleNote(l.status, l.observed, kit?.ctx.shopDate ?? shopDay ?? shopDate());
     return (
       <>
         <div className="pagehead"><button className="x" aria-label="Tilbake" onClick={() => setDetail(null)}>←</button></div>

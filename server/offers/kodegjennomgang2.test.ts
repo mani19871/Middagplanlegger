@@ -117,7 +117,7 @@ describe('runde 2: intervall i konfigurasjonen', () => {
     // Med standard planlegger (setTimeout): én runde ved oppstart, ingen ny runde etter 200 ms.
     let rounds = 0;
     const job = startOfferCollector({
-      collect: async () => { rounds++; return []; }, store: new SqliteOfferStore(':memory:'), country: 'NO', now: () => new Date().toISOString(), log: () => {},
+      collect: async () => { rounds++; return []; }, store: new SqliteOfferStore(':memory:'), country: 'NO', now: () => '2026-11-23T08:00:00.000Z', log: () => {},
       intervalMs: cfg.refreshMs, retryMs: 5 * 60_000, retentionDays: 0,
     });
     const warn = process.emitWarning;
