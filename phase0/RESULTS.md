@@ -80,6 +80,9 @@ Full utskrift (per kurv, per vare og kjede): kjør `probe.mjs`; rådata skrives 
 
 «Velg pilotområder» støttes ikke av disse tallene, siden Kassalapp-prisene ikke varierer per område. Områdevalg bør heller bygge på hvor ferske data (kvitteringer, avtaler) kan skaffes. Det er ikke avgjort.
 
+### Oppfølging 2026-12-15: vilkår og ordinære priser
+Kassalapps offentlige vilkår er lest med sitat og kilde: `docs/kassalapp-vilkar.md` (lagring tillatt, kreditering ikke krav, Hobby bare ikke-kommersiell, Bedrift for kommersiell bruk; lagringstid og om piloten er innenfor Hobby er ikke dokumentert). Vilkårene i `llms.txt` over stemmer med FAQ-en. Ny formprøve og dekningsmåling med appens egen innsamler (34 kall): `phase0/kassalapp-priser.md`. Rettelse til metoden over: Kassalapp sier at `updated_at` ikke skal brukes til ferskhet; nyeste `price_history`-dato skal. I formprøven avvek de i 31 av 59 rader, så aldrene i tabellen over kan være feil for enkeltlinjer (ikke målt på nytt for de ti kurvene).
+
 ## 2. Tjek
 
 Kjørt 2026-11-21 (én kjøring, 24 API-kall, 0 feil). Skript: `phase0/tjek-probe/probe.mjs`. Bare tellinger er lagret; ingen tilbudstekst eller bilder.

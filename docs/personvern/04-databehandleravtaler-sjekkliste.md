@@ -86,7 +86,7 @@ Valgene tilsvarer alternativene i `docs/hosting.md`.
 | Betaling/abonnement | Fase 2–3 | Ja | Egen vurdering før den bygges. Leverandør kan være egen behandlingsansvarlig |
 | KI-leverandør | Fase 3 | Ja | Egen vurdering (minst mulig kontekst, ingen trening på våre data) |
 | Tjek | Tilbud og priser (hentes periodisk og lagres på serveren uten persondata) | **Nei** (serveren sender bare varesøk) | Dette er en datakilde, ikke en databehandler. Rettighetsavtalen er et eget spor |
-| Kassalapp | Prisdata | Nei | Samme |
+| Kassalapp | Ordinære kjedepriser (hentes av serveren med faste søkeord og lagres på serveren uten persondata, `PRICE_DB`) | **Nei** (serveren sender bare faste varesøk) | Datakilde, ikke databehandler. Vilkårene: `docs/kassalapp-vilkar.md` (Hobby bare ikke-kommersiell; avklar piloten) |
 
 ## 4. Register
 

@@ -60,6 +60,8 @@ Tabellene i `server/storage/sqlite.ts`, en SQLite-fil (`middag.sqlite`, med `-wa
 ### Data som ikke er persondata om brukerne
 Tilbud hentes av **serveren** fra Tjek på varenavn, periodisk, uavhengig av hvem som bruker appen. Ingen brukerdata sendes til Tjek, og Tjek ser bare serverens IP-adresse. Tilbud og priser lagres på serveren i en egen fil (`OFFER_DB`) uten persondata: ingen husstand, enhet, IP eller tidspunkt for når noen så på dem (`docs/synk.md`, «Tilbud fra Tjek»). Lese-endepunktet `/api/offers/lagret` er anonymt; ratebegrensningen holder IP-adresser bare i minnet i ett minutt.
 
+**Kjedepriser fra Kassalapp (2026-12-15):** hentes av **serveren** med faste søkeord fra `src/data/price-map.json`, én gang i døgnet, bare når `KASSALAPP_FETCH=1` er satt. Ingen brukerdata sendes; Kassalapp logger søkeord og parametre og ser serverens IP-adresse (servere hos Hetzner i Finland ifølge Kassalapps FAQ). Lagres i en egen fil (`PRICE_DB`) uten husstand, enhet, IP eller tidspunkt for når noen så på dem. `GET /api/priser` er anonymt; appen holder svaret bare i minnet og synker det aldri. Ingen bilder fra Kassalapp vises. Vilkår: `docs/kassalapp-vilkar.md`.
+
 **Bilder fra Tjek (produktbilder og avissider):** når brukeren åpner et tilbud eller en kundeavis fra Tjek, henter nettleseren bildene **direkte fra Tjek** (vertene i `TJEK_IMAGE_HOSTS`). Tjek (eller Tjeks bildetjeneste) ser da enhetens IP-adresse, nettlesertype og tidspunkt, men ikke hvilken side i appen (ingen referrer) og ingen data fra appen. Det skjer bare etter et trykk fra brukeren (ikke i lista over tilbud). Om Tjek er selvstendig behandlingsansvarlig for disse loggene, og om dette må nevnes i personvernerklæringen med behandlingsgrunnlag, er **ikke vurdert av fagperson**. Beslutning 2026-11-22: ingen bildeproxy nå (ny angrepsflate, SSRF og last). En bildeproxy på serveren (Tjek ser da bare serverens adresse) er ført som mulig senere tiltak i `docs/pilot-sjekkliste.md` (D16). Katalogdata og demodata (butikker, priser, oppskrifter) er ikke personopplysninger. Merk: demodata skal alltid være merket som demodata (CLAUDE.md regel 5).
 
 ## 3. Når artikkel 9 kommer inn
@@ -109,7 +111,7 @@ Beholdningsloggen er en hendelseslogg (`src/engine/inventory.ts`). Sletting av h
 | Utvikler | Kode og testdata, **ikke** produksjonsdata som hovedregel | Feilsøking i produksjon bare når nødvendig og dokumentert |
 | Redaktør (oppskrifter, varekoblinger) | Katalog, ikke husstandsdata | Egen rolle uten tilgang til husstander |
 | Hostingleverandør (databehandler) | Teknisk tilgang til infrastruktur | Underlagt databehandleravtale |
-| Tjek, Kassalapp | Ingen husstandsdata | Serveren sender bare varesøk. Tilbud og priser fra Tjek lagres på serveren i en egen fil uten persondata (`docs/synk.md`, «Tilbud fra Tjek») |
+| Tjek, Kassalapp | Ingen husstandsdata | Serveren sender bare varesøk. Tilbud og priser fra Tjek lagres på serveren i en egen fil uten persondata (`docs/synk.md`, «Tilbud fra Tjek»). Kjedepriser fra Kassalapp lagres i en annen egen fil uten persondata (`PRICE_DB`, `docs/synk.md`, «Ordinære priser fra Kassalapp»); bare faste søkeord fra mappingfilen sendes, og enhetene kontakter aldri Kassalapp |
 
 Prinsipp: minst mulig tilgang, navngitte personer, og en liste over hvem som har tilgang som oppdateres ved endringer. **[Eier fører listen.]**
 

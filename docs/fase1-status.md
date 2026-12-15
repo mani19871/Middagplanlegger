@@ -19,7 +19,7 @@ Kontrollert 2026-11-22 på branch `claude/middagsplanner-app-wwuq1p`. **Oppdater
 Status: **oppfylt** / **delvis** / **ikke oppfylt** / **ikke testbart uten ekte data**.
 
 ### Fase 0 (bare for sammenheng; porten er ikke min oppgave)
-`phase0/RESULTS.md` rapporterer «delvis»: Kassalapp-importen og Tjek-dekningen er målt, men kjedeavtaler og kundeavisrettigheter er ikke startet. Ingen ferske priser fra Rema 1000 og Coop, og Kiwi bare for 5 av 24 varer. Porten er derfor ikke passert for «ti prøvekurver mot faktiske kjøp» og «tillatt visningsmåte per avis». Fase 1 bygges likevel, som planlagt for en demo, men ingen prisløfter kan gis.
+`phase0/RESULTS.md` rapporterer «delvis» (Kassalapp-vilkår og ny dekningsmåling for ordinære priser 2026-12-15: `docs/kassalapp-vilkar.md`, `phase0/kassalapp-priser.md`, avsnittet «Ordinære priser fra Kassalapp» under): Kassalapp-importen og Tjek-dekningen er målt, men kjedeavtaler og kundeavisrettigheter er ikke startet. Ingen ferske priser fra Rema 1000 og Coop, og Kiwi bare for 5 av 24 varer. Porten er derfor ikke passert for «ti prøvekurver mot faktiske kjøp» og «tillatt visningsmåte per avis». Fase 1 bygges likevel, som planlagt for en demo, men ingen prisløfter kan gis.
 
 ### Fase 1 – familieversjon
 
@@ -229,6 +229,22 @@ Bygget for den lukkede piloten (fase 1, ingen KI, ingen nye synkede data).
 **Endret atferd:** uten filter velger standardplanen nå «Fiskeboller i hvit saus» i stedet for «Fiskekaker med poteter og gulrot» (billigere kurv i demodata). `e2e:sync` låser selv «Spagetti bolognese» og påvirkes ikke.
 
 **Ikke testet / åpent:** ingen rett er laget; mengder, tider og porsjoner er anslag. Med filter på hjelper omgang 2 ikke før rettene er kontrollert, og vegetar uten melk har bare fire demoretter. `fase1.test.ts` prøver nå alle 3240 par av retter (testtiden er fortsatt kort). Hovedproteinet «grønnsaker» (potet- og purresuppe) og «egg» for eggekake med flesk er et skjønn som bare brukes til variasjon i planen.
+
+## Ordinære priser fra Kassalapp (2026-12-15)
+
+**Trinn 1, vilkår** (`docs/kassalapp-vilkar.md`, sitat og kilde per påstand): lagring tillatt; kreditering ikke krav; Hobby gratis, ikke-kommersiell, 60 kall/min og 10 000/mnd; kommersiell bruk (abonnement, annonser, intern bedriftsbruk) krever Bedrift (750 kr/mnd eks. mva.); rå uttrekk ikke som åpen nedlasting. **Ikke dokumentert:** lagringstid, om en lukket pilot drevet av AVVR AS er innenfor Hobby, og Bedrift-vilkårene. Konklusjon: pilot uten betaling og inntekter er tillatt slik vi leser FAQ-en (ingen juridisk vurdering), derfor trinn 2. Kontoen er Hobby.
+
+**Trinn 2, bygget:** prislager `server/prices/` (egen fil `PRICE_DB`, idempotent på (kilde, id), observasjonsdato = `price_history[0].date`, ikke `updated_at` som oppgaven sa, fordi Kassalapp sier den ikke skal brukes og den avvek i 31 av 59 rader), innsamler med kallbudsjett, pause, stopp ved 429/403 og oppbevaring, `GET /api/priser`, menneskekuratert mappingfil `src/data/price-map.json` (30 katalogvarer, KI-utkast, **ingen godkjenninger**), dekningsrapport `npm run priser:dekning`, klient `src/prices/client.ts` (`withKassalapp`: `ordinær`, «Kassalapp (kassal.app)», dato; kjede kan velges bare med fersk pris for minst halvparten av varene). Planmotoren er ikke endret. Henting er av til `KASSALAPP_FETCH=1`.
+
+**Dekning** (`phase0/kassalapp-priser.md`, 34 ekte kall): 0 godkjente priser i alle kjeder, så appen viser fortsatt bare demopriser. Forslag med riktig pakning og fersk pris: Meny 11, Spar 9, Joker 8, Oda 8, Bunnpris 5 av 30; Kiwi, Rema 1000 og Coop 0. Ingen kjede ville passert halvparten selv om alle forslag ble godkjent. Hovedårsaker: demokatalogens pakninger finnes ikke slik i butikk (frukt og grønt per kg/stk), og 19 av 29 søk var avkortet ved 100 treff.
+
+**Bevis (skrevet før koden og sett røde):** `src/prices/kassalapp.test.ts` (dato fra prishistorikken, ikke `updated_at`; norsk dato; enheter; størrelse fra navnet), `mapping.test.ts` (ingen automatisk godkjenning, pakning, avvisning vinner, hele ord, mappingfilen gyldig og uten KI-godkjenning), `coverage.test.ts` (fersk/estimat/mangler mot fast dato), `client.test.ts` (samme katalog uten svar, bare ferske kjeder, aldersregel, ukjent pris vinner aldri, samme plan og kurv med og uten svar), `server/prices/store.test.ts`, `kassalapp.test.ts`, `collector.test.ts`, `api.test.ts`, `config.test.ts`, `server/sync/security.test.ts` («GET /api/priser»), `src/acceptance/regler.test.ts` (verter, nettverkskall, isolasjon, nøkkel aldri i logg), `src/views/priceText.test.ts` (dekningsnotat). Alle med syntetiske data og faste datoer.
+
+**Ikke testet / åpent:**
+- Serveren med `KASSALAPP_FETCH=1` i drift over flere døgn, med `KASSALAPP_TOKEN` (formprøven brukte proxyens nøkkel). `prices-bulk`, flere sider per søk og søk per kjede er ikke bygget.
+- Dekningsnotatet og Kassalapp-butikkene i skjemaet er ikke prøvd i nettleser med ekte godkjente priser (det finnes ingen ennå); bare med syntetiske data i tester.
+- Svaret fra `/api/priser` lagres ikke lokalt: uten nett i appen er Kassalapp-kjedene borte, og valgte kjeder gir ukjent pris med varsel.
+- Avklaring med Kassalapp (pilot under Hobby, lagringstid) og jurist; eierens avgjørelse om å slå på.
 
 ## Hvordan kjøre kontrollen på nytt
 `npx tsc --noEmit && npx vitest run && npx vite build`. Nettleserflyten er ikke en sjekket inn test (Playwright er ikke avhengighet i repoet); stegene over kan gjentas manuelt på 420 px mot `npx tsx server/index.ts` etter bygg.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { norDate, priceStatusText, staleNote } from './priceText';
+import { norDate, priceCoverageText, priceStatusText, staleNote } from './priceText';
 import { priceAgeDays } from '../engine/prices';
 
 describe('prisstatus i visningene (E7)', () => {
@@ -28,5 +28,26 @@ describe('alder i dager (ren kalenderregning)', () => {
     // ISO-tid med sone regnes i norsk dato (kodegjennomgang M5): 23:59Z 17.11. er 00:59 18.11. norsk tid (før: 14, UTC-dato).
     expect(priceAgeDays('2026-11-17T23:59:00Z', '2026-12-01')).toBe(13);
     expect(priceAgeDays('2026-11-17T22:59:00Z', '2026-12-01')).toBe(14); // 23:59 17.11. norsk tid
+  });
+});
+
+describe('priceCoverageText (Kassalapp)', () => {
+  const C = (chain: string, label: string, fresh: number, estimat: number, selectable: boolean) =>
+    ({ chain, label, mapped: 30, fresh, estimat, mangler: 30 - fresh - estimat, kandidatFersk: 0, kandidatGammel: 0, kunFeilPakning: 0, selectable });
+  it('uten svar: ingen linjer; uten godkjente koblinger: én linje om at alt er ukjent', () => {
+    expect(priceCoverageText([])).toEqual([]);
+    expect(priceCoverageText([C('MENY', 'Meny', 0, 0, false), C('KIWI', 'Kiwi', 0, 0, false)])).toEqual([
+      'Ingen varer er koblet til Kassalapp ennå (koblingene kontrolleres av en person). Alle kjeder har ukjent pris.',
+    ]);
+  });
+  it('fersk kjede kan velges; gamle priser er estimat; aldri «dagens pris»', () => {
+    const t = priceCoverageText([C('MENY', 'Meny', 25, 0, true), C('SPAR', 'Spar', 3, 0, false), C('REMA 1000', 'Rema 1000', 0, 12, false), C('COOP', 'Coop (alle formater)', 0, 0, false)]);
+    expect(t).toEqual([
+      'Meny: fersk pris for 25 av 30 varer, 5 ukjent (kan velges).',
+      'Spar: fersk pris for bare 3 av 30 varer, ellers estimat eller ukjent (kan ikke velges).',
+      'Rema 1000: bare gamle priser (estimat med dato) for 12 av 30 varer, ellers ukjent (kan ikke velges).',
+      'Coop (alle formater): ingen pris (ukjent).',
+    ]);
+    expect(t.join(' ')).not.toMatch(/dagens pris/i);
   });
 });

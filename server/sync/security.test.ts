@@ -749,3 +749,72 @@ describe('invitasjoner, anker og strenge feltlister (negative tester)', () => {
     expect((await srv.storage.readSince(hh, 0, 10)).events.map((e) => e.body).join('')).not.toMatch(/Kari|gluten|skjult|ekstra|posisjon/);
   });
 });
+
+// Ordinære priser fra Kassalapp: GET /api/priser (server/prices/api.ts, docs/sikkerhet.md S24). Anonymt endepunkt ved siden
+// av synk-API-et: samme grenser for hele appen, ingenting fra husstanden, ingen parametre som kan styre oppslag.
+describe('GET /api/priser (Kassalapp, S24)', () => {
+  async function withPrices(perMinute = 3) {
+    const { createPricesApi } = await import('../prices/api');
+    const { SqlitePriceStore } = await import('../prices/sqlite');
+    const { testMap, rawListing } = await import('../../src/prices/fixtures');
+    const { parseListing } = await import('../../src/prices/kassalapp');
+    const { catalog } = await import('../../src/data/catalog');
+    const store = new SqlitePriceStore(':memory:');
+    await store.record([parseListing(rawListing())!], '2026-11-23T09:00:00.000Z');
+    await store.setLastFetch('2026-11-23T09:00:00.000Z');
+    let clock = Date.parse('2026-11-23T10:00:00.000Z');
+    const storage = new SqliteStorage(':memory:');
+    const sync = createSyncApi({ storage, now: () => new Date(clock).toISOString(), secret: 'test-hemmelig', log: (m) => logs.push(m), trustProxy: true });
+    const prices = createPricesApi({ store, map: testMap(), catalog, enabled: true, trustProxy: true, perMinute, now: () => new Date(clock).toISOString(), collector: () => ({ failures: 0 }), log: (m) => logs.push(m) });
+    const server = createServer(createApp({ dist, handlers: [sync, prices], log: (m) => logs.push(m) }));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return {
+      base, storage, advance: (ms: number) => { clock += ms; },
+      get: (ip: string, init: RequestInit = {}) => fetch(`${base}/api/priser`, { ...init, headers: { 'X-Forwarded-For': ip, ...(init.headers as Record<string, string> ?? {}) } }),
+      close: () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }),
+    };
+  }
+
+  it('ratebegrenset per IP for alle metoder (429 med Retry-After og norsk feilkode), IPv6 per /64, ingen IP i loggen', async () => {
+    const t = await withPrices(2);
+    try {
+      expect([(await t.get('203.0.113.7')).status, (await t.get('203.0.113.7')).status]).toEqual([200, 200]);
+      const r = await t.get('203.0.113.7');
+      expect([r.status, r.headers.get('retry-after')]).toEqual([429, '60']);
+      expect(await r.json()).toEqual({ error: 'for_mange_forespørsler', message: expect.any(String) });
+      expect((await t.get('203.0.113.7', { method: 'POST' })).status).toBe(429);
+      expect((await t.get('203.0.113.8')).status).toBe(200);
+      // To adresser i samme /64 deler teller.
+      expect([(await t.get('2001:db8:1:2::a')).status, (await t.get('2001:db8:1:2::b')).status, (await t.get('2001:db8:1:2::c')).status]).toEqual([200, 200, 429]);
+      t.advance(60_000);
+      expect((await t.get('203.0.113.7')).status).toBe(200);
+      expect(logs.join('\n')).not.toMatch(/203\.0\.113|2001:db8/);
+    } finally { await t.close(); }
+  });
+  it('anonymt og likt for alle: samme svar med og uten token eller cookie, ingen Set-Cookie, ingenting om husstander', async () => {
+    const t = await withPrices(100);
+    try {
+      const a = await t.get('198.51.100.1');
+      const b = await t.get('198.51.100.1', { headers: { Authorization: 'Bearer ugyldig', Cookie: 'x=1' } });
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(a.headers.get('set-cookie')).toBeNull();
+      const [ja, jb] = [await a.text(), await b.text()];
+      expect(jb).toBe(ja);
+      expect(ja).not.toMatch(/household|husstand|token|enhet/i);
+      expect(t.storage.counts().households).toBe(0);
+    } finally { await t.close(); }
+  });
+  it('ingen parametre eller stier styrer oppslag: spørreparametre gir 400, undersider og stiforsøk samme 404 som andre ukjente API-stier', async () => {
+    const t = await withPrices(100);
+    try {
+      expect((await fetch(`${t.base}/api/priser?search=melk`)).status).toBe(400);
+      const unknown = await (await fetch(`${t.base}/api/finnes-ikke`)).text();
+      for (const p of ['/api/priser/MENY', '/api/priser/', '/api/priser%2fx', '/api/priserx']) {
+        const r = await fetch(`${t.base}${p}`);
+        expect([p, r.status]).toEqual([p, 404]);
+        expect(await r.text()).toBe(unknown);
+      }
+    } finally { await t.close(); }
+  });
+});

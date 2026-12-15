@@ -40,6 +40,7 @@ Alvorlighet: **Kritisk** (en anonym angriper kan ta ned tjenesten eller få tilg
 | S20 | Lav | Feil eller manglende volum gir en stille, tom database | Rettet (varsel ved oppstart) |
 | S21 | Info | Ny lagring og nytt anonymt endepunkt for tilbud fra Tjek (`/api/offers/lagret`) | Bygget med grenser (2026-11-22); se under |
 | S22 | Lav | Bilder fra tredjepart (Tjek) i CSP og nye anonyme endepunkter for kundeaviser (`/api/aviser`) | Bygget med grenser (2026-11-22); se under |
+| S24 | Info | Ny lagring og nytt anonymt endepunkt for ordinære priser fra Kassalapp (`/api/priser`), ny API-nøkkel | Bygget med grenser (2026-12-15); se under |
 
 ### S1 Kritisk: ugyldig URL krasjet hele serveren
 
@@ -185,6 +186,16 @@ Monteres volumet feil (eller ikke), lager serveren en ny, tom database uten å s
 - **`driftstatus.sh` (bare lesing):** endrer ingenting, sletter ingenting og starter ingenting. Bare `docker`, `find` og `df` på kopimappen kjøres med `sudo` (ikke når den som kjører er root eller kan lese mappen). Lese-programmet i app-containeren (`docker exec`) slipper bare enkle nøkler med enkle verdier ut (`^-?[0-9]{1,18}|true|false|ok|feil$`), og skriptet leser bare linjene `DOMENE=` og `COMPOSE_FILE=` fra `.env.drift` og `BACKUP_DIR=` fra `backup.env`; hemmelighetene i filene leses ikke og skrives aldri. Loggen telles med `grep -c`, aldri vist. Utskriften testet for fravær av `SYNC_SECRET`, IP-adresser, tekst fra `/healthz` og loggtekst (`scripts/checks/driftstatus.mjs`). Timeren i `docs/drift/driftstatus.md` kjører som root og leser skriptet fra en mappe brukeren kan skrive i: ingen ny risiko så lenge den brukeren allerede har `sudo`/Docker (= root), men hold mappen skrivbar bare for dem.
 - **Ikke prøvd:** mot ekte Docker, under systemd, eller med en ekstern oppetidstjeneste (`docs/drift/driftstatus.md`, «Hva er prøvd»).
 
+### S24 Info: ordinære priser fra Kassalapp og `GET /api/priser` (2026-12-15)
+
+- **Hva:** kjedepriser fra Kassalapp lagres i en egen SQLite-fil (`PRICE_DB`, `server/prices/`), ikke i synk-databasen og ikke i tilbudsfila. Ingen persondata (testet: kolonnelisten i `server/prices/store.test.ts`; prislageret importerer ikke synk-lagringen, og synk-koden kjenner ikke prisene, `src/acceptance/regler.test.ts`). Vi sender bare faste søkeord fra `src/data/price-map.json` til Kassalapp, aldri noe fra brukerne (Kassalapp logger søkeord og parametre).
+- **Nøkkel:** `KASSALAPP_TOKEN` leses bare fra miljøet, sendes bare i `Authorization` mot `kassal.app`, holdes i et privat felt (`#token`, kommer ikke med i `JSON.stringify`) og står aldri i adresse, feilmelding eller logg (testet med en syntetisk nøkkel i `server/prices/kassalapp.test.ts`, `collector.test.ts` og `config.test.ts`; logglinjer i `server/prices/` og `server/index.ts` sjekkes i `regler.test.ts`). Ugyldige innstillinger gir advarsel uten verdien. Henting er av til `KASSALAPP_FETCH=1`.
+- **Endepunkt:** anonymt, bare `GET`/`HEAD` (`405` med `Allow` ellers), ingen spørreparametre (`400`), ingen undersider (samme `404 ikke_funnet` som alle ukjente API-stier), **60 kall per minutt per IP** (`429 for_mange_forespørsler` med `Retry-After`, alle metoder; IPv6 per /64, `TRUST_PROXY` som synk-API-et), høyst **2000 priser** (`truncated`), `Cache-Control: no-store`, API-CSP. Svaret er det samme med og uten token eller cookie, setter ingen cookie og sier ingenting om husstander (testet i `server/sync/security.test.ts`, «GET /api/priser»). Svaret bygges én gang per (dag, siste henting). Lagringsfeil gir `500 serverfeil` med fast tekst; loggen får bare feilens navn.
+- **Ingen rådata ut:** svaret har bare godkjent katalogvare, kjede, øre og dato, ikke Kassalapps navn, strekkoder, id-er, bilder, allergener eller prishistorikk (testet i `server/prices/api.test.ts`). Vilkårene forbyr rå-uttrekk som åpen nedlasting (`docs/kassalapp-vilkar.md` § 3).
+- **Mot Kassalapp:** eget kallbudsjett (`PRICE_MAX_CALLS_PER_DAY`, standard 60), minst 1,1 s mellom kall, tidsavbrudd 15 s, stopp ved første `429`/`403` til neste intervall, bakoff ved andre feil. Leser bare første side av hvert søk.
+- **Lagringsgrenser:** id bare sifre (høyst 20), navn 200 tegn, pris i hele øre over 0, mengde endelig og positiv, dato som dato, høyst 5000 per runde og 50 000 rader totalt. Oppbevaring etter `PRICE_RETENTION_DAYS` (standard 30) dager uten mottak.
+- **Ikke prøvd:** mot ekte Kassalapp med serveren i drift over flere døgn; med `KASSALAPP_TOKEN` satt (formprøven brukte proxyens nøkkel); ratebegrensningen er i minnet (S16).
+
 ### S18 Rettet: trege klienter
 
 `server.headersTimeout = 15 s`, `requestTimeout = 30 s`, `keepAliveTimeout = 5 s` (`server/index.ts`). Proxyen foran bør ha egne grenser.
@@ -209,6 +220,7 @@ Monteres volumet feil (eller ikke), lager serveren en ny, tom database uten å s
 | `TRUST_PROXY` | av | `1` bak nøyaktig én proxy; siste adresse i `X-Forwarded-For` brukes |
 | `OFFER_MAX_CALLS_PER_DAY` | 1000 | Kallbudsjett mot Tjek per norsk døgn (alle kall). Øvrige tilbudsinnstillinger: `docs/synk.md`, «Drift» |
 | `TJEK_IMAGE_HOSTS` | tom | Eksakte bildeverter hos Tjek i CSP-ens `img-src` (S22). Tom: ingen bilder |
+| `KASSALAPP_FETCH` / `KASSALAPP_TOKEN` | av / tom | Henting av ordinære priser fra Kassalapp og nøkkelen (S24). Nøkkelen bare som hemmelighet i miljøet. Øvrige: `docs/synk.md`, «Drift» |
 
 Kvoter og ratebegrensninger per husstand ligger i `DEFAULT_QUOTAS` og `DEFAULT_RATES` i `server/sync/api.ts`.
 
@@ -228,6 +240,7 @@ Kvoter og ratebegrensninger per husstand ligger i `DEFAULT_QUOTAS` og `DEFAULT_R
 - `server/sync/security.test.ts`: path traversal (16 varianter over rå socket), skjulte filer, metoder, ugyldig URL (krasj), ugyldig JSON og kropper, feil typer, injeksjon, `__proto__`, serverfeil uten lekkasje i svar og logg, sikkerhetshoder og CSP, CORS, hodeinjeksjon, lik `401` og `404`, glidende utløp og eierskap, `X-Forwarded-For`, IPv6 /64, samlet gjettegrense, kodeentropi, alle kvoter, klokkeklipp og idempotens, anonymisering, Unicode i etiketter.
 - `server/offers/api.test.ts`, `server/offers/store.test.ts`, `server/offers/collector.test.ts`: lese-endepunktet (metoder, parametre, ratebegrensning, størrelsesgrense, feil uten lekkasje), lagringens grenser og at den ikke har persondata, bakoff og kallbudsjett.
 - `server/offers/images.test.ts`, `server/offers/papers.test.ts`: bildeverter i CSP og svar, kundeavis-endepunktene.
+- `server/prices/*.test.ts` og `server/sync/security.test.ts` («GET /api/priser»): prislageret (idempotens, observasjonsdato, ingen persondata), kilden (nøkkel bare i `Authorization`, stopp ved 429/403), innsamleren (kallbudsjett, pause, bakoff) og endepunktet (metoder, parametre, ratebegrensning, størrelse, ingen rådata, samme svar uansett token).
 - `server/health.test.ts`, `server/sync/api.test.ts` («helsesjekk») og `server/sync/security.test.ts` (S6/drift): de ekstra `/healthz`-tallene er bare tall og ja/nei, kan ikke overstyre `status`/`dbOk`, hentes ikke over grensen eller for `HEAD`, og sier aldri noe om husstander. `npm run check:driftstatus`: driftsrapporten (falsk `docker`, ekte bygd server, selvsignerte sertifikater), uten hemmeligheter, IP eller innhold i utskriften.
 - `npm run check:csp` (Playwright, krever bygg): appen under ekte CSP uten brudd eller konsollfeil (også med `TJEK_IMAGE_HOSTS` satt).
 - `server/sync/api.test.ts` og `src/sync/engine.test.ts` er utvidet etter denne gjennomgangen (S1/S2 i første kodegjennomgang og runde 2 i `docs/kodegjennomgang.md`) og er grønne.

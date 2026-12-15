@@ -77,18 +77,18 @@ describe('regel 5: demodata er merket som demodata', () => {
 });
 
 describe('regel 6: bare avtalte kilder, ingen egen henting av kundeaviser', () => {
-  it('nettverkskall i produksjonskoden går bare via /api/offers (klient) og Tjek-kilden (server)', () => {
+  it('nettverkskall i produksjonskoden går bare via /api/offers og /api/priser (klient) og Tjek- og Kassalapp-kilden (server)', () => {
     const calls = tracked.filter((f) => /^(src|server)\//.test(f) && code(f) && !isTest(f))
       .filter((f) => /\bfetch\s*\(/.test(stripComments(text(f)))).sort();
     // Utvides en gang en ny kilde eller synk-server legges til, må denne listen og docs/fase1-status.md oppdateres bevisst.
-    expect(calls.filter((f) => !['src/offers/client.ts', 'server/index.ts'].includes(f) && !f.startsWith('src/sync/'))).toEqual([]);
+    expect(calls.filter((f) => !['src/offers/client.ts', 'src/prices/client.ts', 'server/index.ts'].includes(f) && !f.startsWith('src/sync/'))).toEqual([]);
   });
-  it('de eneste eksterne vertene i produksjonskoden er Tjek (tilbud) og Matvaretabellen (næring, bare byggeskript)', () => {
+  it('de eneste eksterne vertene i produksjonskoden er Tjek (tilbud), Kassalapp (ordinære priser) og Matvaretabellen (næring, bare byggeskript)', () => {
     const hosts = new Set<string>();
     for (const f of tracked.filter((x) => /^(src|server|scripts)\//.test(x) && code(x) && !isTest(x))) {
       for (const m of stripComments(text(f)).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) hosts.add(m[1]);
     }
-    expect([...hosts].filter((h) => !['localhost', '127.0.0.1', 'api.etilbudsavis.dk', 'www.matvaretabellen.no'].includes(h))).toEqual([]);
+    expect([...hosts].filter((h) => !['localhost', '127.0.0.1', 'api.etilbudsavis.dk', 'kassal.app', 'www.matvaretabellen.no'].includes(h))).toEqual([]);
   });
   it('tilbud lagres bare i egen tilbudsdatabase (server/offers/), aldri i synk-lagringen eller i klientens synkdata', () => {
     // Synk-databasen (server/storage/) holder bare husstand, hendelser og dokumenter (docs/synk.md). Tilbud og priser fra
@@ -108,6 +108,30 @@ describe('regel 6: bare avtalte kilder, ingen egen henting av kundeaviser', () =
     for (const f of tracked.filter((x) => /^src\/sync\//.test(x) && code(x) && !isTest(x))) {
       expect(stripComments(text(f)), f).not.toMatch(/from '[^']*offers[^']*'|LiveOffer|NormalizedOffer/);
     }
+  });
+});
+
+describe('Kassalapp-priser: egen lagring, ingen persondata, aldri synket (docs/kassalapp-vilkar.md)', () => {
+  it('prislageret (server/prices/) kjenner ikke husstandene, og synk-koden kjenner ikke prisene', () => {
+    const priceFiles = tracked.filter((x) => /^server\/prices\//.test(x) && code(x) && !isTest(x));
+    expect(priceFiles.length).toBeGreaterThan(0);
+    for (const f of priceFiles) expect(stripComments(text(f)), f).not.toMatch(/from '[^']*(storage\/|sync\/(?!rateLimit'))[^']*'/);
+    for (const f of tracked.filter((x) => /^(server\/(storage|sync)|src\/sync)\//.test(x) && code(x) && !isTest(x))) {
+      expect(stripComments(text(f)), f).not.toMatch(/from '[^']*prices[^']*'|kassal/i);
+    }
+    expect(stripComments(text('server/index.ts'))).not.toMatch(/(storage|syncApi)[^\n]*(priceStore|prices)/i);
+  });
+  it('mappingfilen har ingen priser eller innhold fra Kassalapp, og ingen godkjenning er satt av KI', () => {
+    const raw = text('src/data/price-map.json');
+    expect(raw).not.toMatch(/"(price|current_price|ore|pris|name|image|url)"\s*:/i);
+    const map = JSON.parse(raw) as { godkjent: { by: string }[] };
+    for (const g of map.godkjent) expect(g.by).not.toMatch(/\bKI\b|claude/i);
+  });
+  it('API-nøkkelen leses bare fra miljøvariabelen og står aldri i en logglinje', () => {
+    for (const f of [...tracked.filter((x) => /^server\/prices\//.test(x) && code(x) && !isTest(x)), 'server/index.ts']) {
+      for (const line of stripComments(text(f)).split('\n').filter((l) => /console\.|log\(|warn\(/.test(l))) expect(line, f).not.toMatch(/KASSALAPP_TOKEN\b(?! \()|\.token\b|#token/);
+    }
+    expect(stripComments(text('server/prices/config.ts'))).toMatch(/env\.KASSALAPP_TOKEN/);
   });
 });
 

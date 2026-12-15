@@ -116,6 +116,8 @@ export default function PrivacySheet({ state, onClose, retentionDays }: Props) {
       <p className="fine">Tilbud hentes av serveren fra Tjek og lagres der uten noe om deg eller husstanden. Ingenting om deg eller husstanden sendes til Tjek.
         Unntak: når du åpner et tilbud med bilde eller blar i en kundeavis fra Tjek, henter enheten din bildene direkte fra Tjek, som da ser
         IP-adressen din.</p>
+      <p className="fine">Kjedepriser fra Kassalapp (kassal.app) hentes av serveren med faste varesøk og lagres der uten noe om deg eller husstanden.
+        Ingenting om deg eller husstanden sendes til Kassalapp, og enheten din kontakter aldri Kassalapp.</p>
 
       <h3>Hvem ser det</h3>
       <ul className="plain">

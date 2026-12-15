@@ -1,0 +1,486 @@
+{
+  "version": 1,
+  "description": "Menneskekuratert kobling fra katalogvarer (src/data/catalog.ts, produkt-id) til Kassalapp-oppføringer (docs/kassalapp-vilkar.md). 'entries' er søk og ordregler: et treff som passer er bare et forslag til kontroll ('kandidat'), aldri en godkjent pris. Bare 'godkjent' (strekkode + katalogvare, satt av en person med rolle og dato, aldri av KI) gir en pris i appen, og bare når pakningen stemmer med katalogvaren. 'avvist' vinner alltid (med produkt: bare den koblingen; uten: strekkoden for alle varer). Lagre aldri priser, produktnavn eller annet innhold fra Kassalapp her. Kontrollrutine: docs/synk.md, «Ordinære priser fra Kassalapp».",
+  "by": "KI-utkast (Claude), 2026-12-15: søk og ordregler; ingen godkjenninger",
+  "entries": [
+    {
+      "product": "pot1500",
+      "search": "poteter",
+      "require": [
+        "poteter|potet"
+      ],
+      "forbid": [
+        "søtpotet",
+        "chips",
+        "mos",
+        "salat",
+        "stappe",
+        "båter",
+        "pommes",
+        "frites",
+        "rösti",
+        "potetgull"
+      ]
+    },
+    {
+      "product": "lok3",
+      "search": "løk",
+      "require": [
+        "løk|gul løk"
+      ],
+      "forbid": [
+        "vårløk",
+        "sjalott",
+        "rødløk",
+        "purre",
+        "stekt",
+        "sprøstekt",
+        "pulver",
+        "flak",
+        "dressing",
+        "dip",
+        "suppe"
+      ]
+    },
+    {
+      "product": "gul1000",
+      "search": "gulrot",
+      "require": [
+        "gulrot|gulrøtter"
+      ],
+      "forbid": [
+        "juice",
+        "kake",
+        "baby",
+        "snack",
+        "mix",
+        "blanding",
+        "suppe",
+        "stappe"
+      ]
+    },
+    {
+      "product": "ris1000",
+      "search": "jasminris",
+      "require": [
+        "jasminris"
+      ],
+      "forbid": [
+        "ferdig",
+        "kokt",
+        "kopp",
+        "mikro",
+        "pose med",
+        "grøt"
+      ]
+    },
+    {
+      "product": "tomat400",
+      "search": "hakkede tomater",
+      "require": [
+        "hakkede|hakket",
+        "tomater|tomat"
+      ],
+      "forbid": [
+        "basilikum",
+        "hvitløk",
+        "chili",
+        "oliven",
+        "urter"
+      ]
+    },
+    {
+      "product": "pap3",
+      "search": "paprika",
+      "require": [
+        "paprika"
+      ],
+      "forbid": [
+        "pulver",
+        "krydder",
+        "chips",
+        "pesto",
+        "saus",
+        "grillet",
+        "marinert",
+        "røkt"
+      ]
+    },
+    {
+      "product": "melk1",
+      "search": "lettmelk",
+      "require": [
+        "lettmelk"
+      ],
+      "forbid": [
+        "laktosefri",
+        "sjokolade",
+        "kakao",
+        "jordbær",
+        "vanilje",
+        "pulver"
+      ]
+    },
+    {
+      "product": "ost400",
+      "search": "norvegia",
+      "require": [
+        "norvegia"
+      ],
+      "forbid": [
+        "skivet",
+        "skiver",
+        "revet",
+        "snacks",
+        "lett"
+      ],
+      "note": "Katalogvaren er Norvegia 400 g (hel ost)."
+    },
+    {
+      "product": "brok400",
+      "search": "brokkoli",
+      "require": [
+        "brokkoli"
+      ],
+      "forbid": [
+        "frossen",
+        "fryst",
+        "suppe",
+        "grateng",
+        "mix",
+        "blanding",
+        "wok"
+      ]
+    },
+    {
+      "product": "purre300",
+      "search": "purre",
+      "require": [
+        "purre"
+      ],
+      "forbid": [
+        "suppe",
+        "løk"
+      ],
+      "note": "Katalogvaren er én purre (ca. 300 g); vektvarer går til kontroll."
+    },
+    {
+      "product": "egg12",
+      "search": "egg 12",
+      "require": [
+        "egg"
+      ],
+      "forbid": [
+        "eggerøre",
+        "eggehvite",
+        "plomme",
+        "sjokolade",
+        "påske",
+        "nudler",
+        "pasta",
+        "eggnog",
+        "kokt"
+      ]
+    },
+    {
+      "product": "pasta500",
+      "search": "spagetti",
+      "require": [
+        "spagetti|spaghetti"
+      ],
+      "forbid": [
+        "fullkorn",
+        "glutenfri",
+        "ferdig",
+        "saus",
+        "bolognese",
+        "middag"
+      ]
+    },
+    {
+      "product": "kd400",
+      "search": "kjøttdeig",
+      "require": [
+        "kjøttdeig"
+      ],
+      "forbid": [
+        "svin",
+        "lam",
+        "kylling",
+        "kalkun",
+        "vegetar",
+        "soya",
+        "plantebasert",
+        "kjøttboller",
+        "kebab"
+      ]
+    },
+    {
+      "product": "kd800",
+      "search": "kjøttdeig",
+      "require": [
+        "kjøttdeig"
+      ],
+      "forbid": [
+        "svin",
+        "lam",
+        "kylling",
+        "kalkun",
+        "vegetar",
+        "soya",
+        "plantebasert",
+        "kjøttboller",
+        "kebab"
+      ]
+    },
+    {
+      "product": "mel1000",
+      "search": "hvetemel",
+      "require": [
+        "hvetemel"
+      ],
+      "forbid": [
+        "sammalt",
+        "fullkorn",
+        "glutenfri",
+        "spelt"
+      ]
+    },
+    {
+      "product": "kyl600",
+      "search": "kyllingfilet",
+      "require": [
+        "kyllingfilet"
+      ],
+      "forbid": [
+        "pålegg",
+        "grillet",
+        "røkt",
+        "marinert",
+        "pepper",
+        "hvitløk",
+        "stekt",
+        "panert",
+        "strimlet",
+        "kokt",
+        "skiver"
+      ]
+    },
+    {
+      "product": "kal1000",
+      "search": "kålrot",
+      "require": [
+        "kålrot"
+      ],
+      "forbid": [
+        "stappe",
+        "mos",
+        "suppe"
+      ]
+    },
+    {
+      "product": "flote300",
+      "search": "matfløte",
+      "require": [
+        "matfløte"
+      ],
+      "forbid": [
+        "laktosefri",
+        "plante",
+        "havre",
+        "soya"
+      ]
+    },
+    {
+      "product": "kokos400",
+      "search": "kokosmelk",
+      "require": [
+        "kokosmelk"
+      ],
+      "forbid": [
+        "drikke",
+        "pulver",
+        "lett"
+      ]
+    },
+    {
+      "product": "spin200",
+      "search": "spinat",
+      "require": [
+        "spinat|babyspinat"
+      ],
+      "forbid": [
+        "frossen",
+        "fryst",
+        "pai",
+        "suppe",
+        "pesto",
+        "pasta",
+        "mix",
+        "blanding",
+        "stuet"
+      ]
+    },
+    {
+      "product": "mais200",
+      "search": "mais",
+      "require": [
+        "mais"
+      ],
+      "forbid": [
+        "popcorn",
+        "chips",
+        "maismel",
+        "maisenna",
+        "kolber",
+        "kolbe",
+        "tortilla",
+        "snacks",
+        "cornflakes",
+        "maisstivelse"
+      ]
+    },
+    {
+      "product": "rom300",
+      "search": "rømme",
+      "require": [
+        "rømme|lettrømme|seterrømme"
+      ],
+      "forbid": [
+        "dressing",
+        "dip",
+        "krydder",
+        "pulver",
+        "laktosefri",
+        "plante"
+      ]
+    },
+    {
+      "product": "bonne400",
+      "search": "kidneybønner",
+      "require": [
+        "kidneybønner|kidney"
+      ],
+      "forbid": [
+        "chili",
+        "saus",
+        "tørre"
+      ]
+    },
+    {
+      "product": "erter450",
+      "search": "grønne erter",
+      "require": [
+        "erter|erter frosne"
+      ],
+      "forbid": [
+        "gule",
+        "kikerter",
+        "sukkererter",
+        "snack",
+        "stuede",
+        "mos",
+        "wasabi"
+      ]
+    },
+    {
+      "product": "torsk400",
+      "search": "torskefilet",
+      "require": [
+        "torskefilet"
+      ],
+      "forbid": [
+        "lutefisk",
+        "røkt",
+        "panert",
+        "burger",
+        "rogn",
+        "lever",
+        "bacalao",
+        "klipp",
+        "sous"
+      ]
+    },
+    {
+      "product": "soya150",
+      "search": "soyasaus",
+      "require": [
+        "soyasaus"
+      ],
+      "forbid": [
+        "glutenfri",
+        "lett",
+        "søt",
+        "marinade",
+        "nudler"
+      ]
+    },
+    {
+      "product": "blk600",
+      "search": "blomkål",
+      "require": [
+        "blomkål"
+      ],
+      "forbid": [
+        "frossen",
+        "fryst",
+        "grateng",
+        "ris",
+        "mos",
+        "suppe",
+        "mix",
+        "blanding"
+      ]
+    },
+    {
+      "product": "kik400",
+      "search": "kikerter",
+      "require": [
+        "kikerter|kikert"
+      ],
+      "forbid": [
+        "snack",
+        "hummus",
+        "chips",
+        "mel",
+        "tørre",
+        "stekte",
+        "ristede"
+      ]
+    },
+    {
+      "product": "sopp250",
+      "search": "sjampinjong",
+      "require": [
+        "sjampinjong|sjampinjonger"
+      ],
+      "forbid": [
+        "hermetisk",
+        "skivet",
+        "marinert",
+        "suppe",
+        "saus",
+        "pai",
+        "stekt"
+      ]
+    },
+    {
+      "product": "sotp800",
+      "search": "søtpotet",
+      "require": [
+        "søtpotet|søtpoteter"
+      ],
+      "forbid": [
+        "fries",
+        "pommes",
+        "chips",
+        "mos",
+        "båter",
+        "frosne",
+        "fryst"
+      ]
+    }
+  ],
+  "godkjent": [],
+  "avvist": []
+}

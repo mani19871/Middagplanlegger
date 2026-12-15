@@ -2,6 +2,7 @@
 import { osloDate } from '../engine/oslo';
 import { isStale, MAX_PRICE_AGE_DAYS } from '../engine/prices';
 import type { PriceStatus } from '../engine/types';
+import type { ChainPriceStatus } from '../prices/client';
 
 /** ÅÅÅÅ-MM-DD (eller ISO-tid) som «17.11.2026». Ukjent format vises som det er. */
 export const norDate = (iso: string) => {
@@ -19,4 +20,21 @@ export function priceStatusText(status: PriceStatus, observed: string | null): s
 export function staleNote(status: PriceStatus, observed: string | null, shopDay: string): string | null {
   if (status !== 'estimat' || !observed || !isStale(observed, shopDay)) return null;
   return `Siste observerte pris er fra ${norDate(observed)}, mer enn ${MAX_PRICE_AGE_DAYS} dager før handledagen. Den brukes bare som estimat og taper alltid mot en nyere pris.`;
+}
+
+/**
+ * Dekning per kjede for kjedepriser fra Kassalapp, én linje per kjede (tom uten svar). Bare tellinger; sier aldri «dagens
+ * pris». Kjeder uten fersk pris (i praksis Rema 1000, Coop og det meste av Kiwi) står som estimat eller ukjent.
+ */
+export function priceCoverageText(chains: ChainPriceStatus[]): string[] {
+  const shown = chains.filter((c) => c.mapped > 0);
+  if (!shown.length) return [];
+  if (shown.every((c) => c.fresh === 0 && c.estimat === 0)) return ['Ingen varer er koblet til Kassalapp ennå (koblingene kontrolleres av en person). Alle kjeder har ukjent pris.'];
+  return shown.map((c) => {
+    const of = `av ${c.mapped} varer`;
+    if (c.selectable) return `${c.label}: fersk pris for ${c.fresh} ${of}${c.mangler + c.estimat ? `, ${c.estimat ? `${c.estimat} bare estimat, ` : ''}${c.mangler} ukjent` : ''} (kan velges).`;
+    if (c.fresh > 0) return `${c.label}: fersk pris for bare ${c.fresh} ${of}, ellers estimat eller ukjent (kan ikke velges).`;
+    if (c.estimat > 0) return `${c.label}: bare gamle priser (estimat med dato) for ${c.estimat} ${of}, ellers ukjent (kan ikke velges).`;
+    return `${c.label}: ingen pris (ukjent).`;
+  });
 }

@@ -7,7 +7,9 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { osloDate } from '../src/engine/oslo';
-import { ingredients } from '../src/data/catalog';
+import { catalog, ingredients } from '../src/data/catalog';
+import priceMapJson from '../src/data/price-map.json';
+import { priceMapProblems, type PriceMap } from '../src/prices/mapping';
 import { collectHousehold } from '../src/offers/household';
 import { collectOffers, type LiveOffer } from '../src/offers/service';
 import type { NormalizedOffer } from '../src/offers/types';
@@ -21,6 +23,11 @@ import { allowedImage, foreignHost, imageHostsFrom } from './offers/images';
 import { createLiveOffersHandler } from './offers/live';
 import { createPapersApi } from './offers/papers';
 import { SqliteOfferStore } from './offers/sqlite';
+import { createPricesApi } from './prices/api';
+import { startPriceCollector, startPriceRetention, type PriceCollector } from './prices/collector';
+import { priceConfigFrom } from './prices/config';
+import { KassalappSource } from './prices/kassalapp';
+import { SqlitePriceStore } from './prices/sqlite';
 import { retentionDaysFrom, startRetention, tokenIdleMsFrom } from './retention';
 import { SqliteStorage } from './storage/sqlite';
 import { createSyncApi } from './sync/api';
@@ -109,6 +116,29 @@ healthExtra = createHealthExtra({ offerStore, fetchOn: offerCfg.fetch, collector
 const offerRetention = offerStore && !collector ? startOfferRetention({ store: offerStore, days: offerCfg.retentionDays, now: () => new Date().toISOString() }) : null;
 if (!offerCfg.fetch) console.log('Tilbud: henting fra Tjek er av (TJEK_FETCH=0).');
 
+// Ordinære kjedepriser fra Kassalapp (server/prices/, docs/kassalapp-vilkar.md): egen fil (PRICE_DB), ingen persondata.
+// Henting er av til KASSALAPP_FETCH=1 (eierens avgjørelse). Bare koblinger en person har godkjent i src/data/price-map.json
+// gir priser i appen. Nøkkelen (KASSALAPP_TOKEN) logges aldri.
+const priceCfg = priceConfigFrom(process.env);
+const priceMap = priceMapJson as PriceMap;
+const mapProblems = priceMapProblems(priceMap, catalog);
+if (mapProblems.length) console.warn(`Prisoppslag: ${mapProblems.length} feil i src/data/price-map.json; ingen Kassalapp-priser brukes.`);
+if (priceCfg.store && priceCfg.db !== ':memory:') mkdirSync(dirname(priceCfg.db), { recursive: true });
+const priceStore = priceCfg.store ? new SqlitePriceStore(priceCfg.db) : null;
+let priceCollector: PriceCollector | null = null;
+if (priceStore) {
+  void priceStore.counts().then((n) => console.log(`Prislager (Kassalapp): ${priceCfg.db === ':memory:' ? 'bare i minnet' : priceCfg.db} (${n.observations} rader, ${n.chains} kjeder).`));
+  if (priceCfg.fetch && !mapProblems.length) {
+    const priceBudget = new CallBudget(priceCfg.maxCallsPerDay, oslo);
+    const kassalapp = new KassalappSource((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15_000) }), priceCfg.token);
+    priceCollector = startPriceCollector({
+      search: (t) => kassalapp.search(t), terms: priceMap.entries.map((e) => e.search), store: priceStore, budget: priceBudget,
+      now: () => new Date().toISOString(), intervalMs: priceCfg.refreshMs, retryMs: 10 * 60 * 1000, retentionDays: priceCfg.retentionDays,
+    });
+  } else console.log('Priser: henting fra Kassalapp er av (sett KASSALAPP_FETCH=1 for å slå på).');
+}
+const priceRetention = priceStore && !priceCollector ? startPriceRetention({ store: priceStore, days: priceCfg.retentionDays, now: () => new Date().toISOString() }) : null;
+
 function refresh() {
   // Med innsamleren henter den; ellers hentes det ved behov (uten lagring, som før).
   if (collector || !offerCfg.fetch || refreshing || Date.now() - failedAt < RETRY_MS) return;
@@ -143,6 +173,9 @@ const handlers = [
   syncApi,
   ...(offerStore ? [createOffersApi({ store: offerStore, ingredients, imageHosts, collector: () => collector?.state() ?? { failures: offerCfg.fetch ? 0 : 1 }, trustProxy: process.env.TRUST_PROXY === '1' })] : []),
   offers,
+  // Ordinære kjedepriser fra Kassalapp (bare godkjente koblinger; anonymt, uten parametre).
+  ...(priceStore ? [createPricesApi({ store: priceStore, map: mapProblems.length ? { ...priceMap, godkjent: [] } : priceMap, catalog, enabled: priceCfg.fetch,
+    collector: () => priceCollector?.state() ?? { failures: 0 }, trustProxy: process.env.TRUST_PROXY === '1' })] : []),
   // Kundeaviser fra Tjek (lista og sidenes bildeadresser i minnet, ingen bildefiler hos oss). Med TJEK_FETCH=0: «error».
   createPapersApi({
     listCatalogs: () => (offerCfg.fetch ? source.listCatalogs('NO') : Promise.reject(new Error('av'))),
@@ -173,9 +206,12 @@ for (const sig of ['SIGTERM', 'SIGINT'] as const) {
     force.unref();
     collector?.stop();
     offerRetention?.stop();
+    priceCollector?.stop();
+    priceRetention?.stop();
     server.close(() => {
       const closing = [storage.close()];
       if (offerStore) closing.push(offerStore.close());
+      if (priceStore) closing.push(priceStore.close());
       Promise.allSettled(closing).finally(() => process.exit(0));
     });
     server.closeAllConnections();

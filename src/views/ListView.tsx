@@ -7,6 +7,7 @@ import { lineStates, purchaseLineId, type InventoryEvent, type PurchaseState } f
 import type { Basket, BasketLine } from '../engine/types';
 import { amount, kr } from '../engine/format';
 import { catalog } from '../data/catalog';
+import { kassalappStoreName } from '../prices/client';
 import { DEPT_EMOJI, ING_EMOJI } from './art';
 import { shopDate } from './dates';
 import { norDate, priceStatusText, staleNote } from './priceText';
@@ -42,7 +43,8 @@ interface Props {
   shopDay?: string;
 }
 const statusText: Record<BasketLine['status'], string> = { ordinær: 'Ordinær pris', tilbud: 'Tilbud', estimat: 'Estimert pris', ukjent: 'Ukjent pris' };
-const storeName = (id: string | null) => catalog.stores.find((s) => s.id === id)?.name ?? 'Ukjent butikk';
+// Kassalapp-kjeder (kassalapp:<kjede>) står ikke i den faste katalogen; navnet leses av id-en.
+const storeName = (id: string | null) => catalog.stores.find((s) => s.id === id)?.name ?? kassalappStoreName(id) ?? 'Ukjent butikk';
 const recipeName = (id: string) => catalog.recipes.find((r) => r.id === id)?.name ?? id;
 /** Kjøpshendelse for en handlelinje. Linje-id-en gjør at to voksne som markerer samme linje gir ett kjøp. */
 export function purchaseEvent(l: BasketLine, week: string, packs?: number): InventoryEvent {

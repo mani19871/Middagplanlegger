@@ -31,6 +31,7 @@ import type { HouseholdFeed } from './views/household/HouseholdCatch';
 import { classifyHousehold } from './engine/household';
 import { HOUSEHOLD_RULES } from './data/household';
 import { FOOD_TERMS } from './offers/household';
+import { fetchPrices, kassalappStoreName, withKassalapp, type PriceApiResponse } from './prices/client';
 
 const TABS = ['Uka', 'Kundeaviser', 'Handleliste', 'Matskap'] as const;
 type Tab = (typeof TABS)[number] | 'Husstand';
@@ -92,12 +93,34 @@ export default function App() {
     load();
     return () => { stop = true; clearTimeout(timer); };
   }, []);
+  // Ordinære kjedepriser fra Kassalapp (GET /api/priser): bare i minnet, lagres og synkes aldri. Uten svar planlegges det
+  // med demobutikkene alene, og planmotoren får nøyaktig samme katalog som før (src/prices/client.ts).
+  const [prices, setPrices] = useState<PriceApiResponse | null>(null);
+  useEffect(() => {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        const r = await fetchPrices();
+        if (stop) return;
+        setPrices(r);
+        if (r.status === 'loading') timer = setTimeout(load, 30_000);
+      } catch { /* ingen prisserver: demobutikkene alene */ }
+    };
+    load();
+    return () => { stop = true; clearTimeout(timer); };
+  }, []);
   const day = shopDate();
+  const priced = useMemo(() => withKassalapp(catalog, prices, day), [prices, day]);
   const week = isoDate(weekStart());
   // Beholdningen planen trekker fra: bekreftet hjemme + kjøpt og ikke brukt, uten ukas egen handel (se inventory.ts).
   const stockJson = JSON.stringify(deriveStock(state.inventory, { planWeek: week }).total);
-  const ctx = useMemo(() => ({ catalog, settings: state.settings, offers: hints, shopDate: day, stock: JSON.parse(stockJson) as Record<string, number> }),
-    [state.settings, hints, day, stockJson]);
+  const ctx = useMemo(() => ({ catalog: priced.catalog, settings: state.settings, offers: hints, shopDate: day, stock: JSON.parse(stockJson) as Record<string, number> }),
+    [priced.catalog, state.settings, hints, day, stockJson]);
+  // Valgt Kassalapp-kjede som ikke kan brukes nå (ingen svar eller for få ferske priser): varene får ukjent pris, aldri demopris.
+  const kassalappMissing = [state.settings.regularStoreId, ...state.settings.storeIds]
+    .some((id) => !!kassalappStoreName(id) && !priced.catalog.stores.some((s) => s.id === id));
+  const kassalappShown = priced.catalog.stores.some((s) => !!kassalappStoreName(s.id));
   /** Lagrer beholdningshendelser lokalt og i utboksen. Endres planens beholdning, må planen godkjennes på nytt. */
   const record = (...events: InventoryEvent[]) => update((s) => {
     const next = events.reduce(recordEvent, s);
@@ -135,7 +158,9 @@ export default function App() {
           <span className="sr" role="status" aria-live="polite">{status === 'feil' ? `Synk feilet. ${syncErrorText(runtime.lastError) ?? ''}` : ''}</span>
         </div>
       </header>
-      <p className="demo">Demodata: butikker, priser og aviser er oppdiktet, og rettene har emoji i stedet for bilder.</p>
+      <p className="demo">{kassalappShown
+        ? 'Demodata: demobutikkene, prisene der og avisene er oppdiktet, og rettene har emoji i stedet for bilder. Kjedepriser fra Kassalapp er merket med kilde og dato.'
+        : 'Demodata: butikker, priser og aviser er oppdiktet, og rettene har emoji i stedet for bilder.'}</p>
       <main id="panel" role="tabpanel" {...(tab === 'Husstand' ? { 'aria-label': 'Husstand' } : { 'aria-labelledby': `tab-${tab}` })} tabIndex={-1}>
         {intro && <Intro key={introKey} onClose={endIntro} openPrivacy={() => setPrivacy(true)}
           goFilter={() => { setTab('Uka'); setMode('edit'); }} goHousehold={() => setTab('Husstand')} />}
@@ -146,6 +171,9 @@ export default function App() {
               <button className="ghost sm" onClick={() => update((s) => ({ ...s, filterBannerDismissed: true }))}>Ikke vis igjen på denne enheten</button></div>
           </div>
         )}
+        {kassalappMissing && tab === 'Uka' && (
+          <div className="banner warn" role="status">Kjedeprisene fra Kassalapp er ikke tilgjengelige nå for en butikk du har valgt. Varene der vises med ukjent pris til prisene er tilbake.</div>
+        )}
         {docConflicts > 0 && tab !== 'Husstand' && (
           <div className="banner warn" role="alert">⚠ Planen eller innstillingene ble endret på to enheter samtidig.{' '}
             <button className="ghost sm" onClick={() => setTab('Husstand')}>Velg hva som skal gjelde</button></div>
@@ -155,7 +183,7 @@ export default function App() {
             <button className="ghost sm" onClick={() => setTab('Handleliste')}>Velg hva som skal gjelde</button></div>
         )}
         {tab === 'Uka' && <WeekView mode={mode} setMode={setMode} state={state} update={update} ctx={ctx} alts={alts} basket={basket} activeStores={activeStores} kit={kit}
-          offerTotal={offerTotal} approvedHints={approvedHints}
+          offerTotal={offerTotal} approvedHints={approvedHints} priceChains={priced.chains}
           regenerate={regenerate} openList={openList} />}
         {tab === 'Kundeaviser' && <PapersView state={state} update={update} ctx={ctx} goWeek={() => setTab('Uka')} resetKey={papersReset} house={house} />}
         {tab === 'Handleliste' && <ListView state={state} update={update} record={record} week={week} basket={basket} offerTotal={offerTotal} approvedHints={approvedHints} syncText={statusText} kit={kit} houseMatches={houseMatches} />}

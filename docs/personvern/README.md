@@ -19,6 +19,7 @@ Se også [`../pilot-sjekkliste.md`](../pilot-sjekkliste.md) (alt som må være p
 
 - **På serveren, bare med husstand:** husstands-id, medlemmer (tilfeldig offentlig enhets-id, etikett ≤ 24 tegn, rolle, sha256 av token, tidspunkter), invitasjoner (HMAC av kode), hendelseslogg (beholdning, avkrysning og egne handlelinjer, utsolgt/fant ikke) og to dokumenter (plan, innstillinger med etiketter, porsjoner, butikker, budsjett).
 - **Tilbud fra Tjek** lagres på serveren i en egen fil uten persondata (ikke husstandsdata).
+- **Kjedepriser fra Kassalapp** lagres på serveren i en annen egen fil uten persondata (`PRICE_DB`), hentes bare med faste søkeord og bare når `KASSALAPP_FETCH=1` (ikke husstandsdata, synkes aldri).
 - **Aldri på serveren:** postnummer, allergier og kostkrav (valg A), planhistorikk, passord, e-post, navn, posisjon.
 - **På enheten:** alt over pluss kostkrav, postnummer og **enhetstokenet i klartekst i `localStorage`**.
 - **Sletting:** eier sletter husstanden med kaskade; spor kan ligge kort i `-wal` og i sikkerhetskopier. Fjernede medlemmer ligger igjen som rad til husstanden slettes (svakhet).

@@ -21,13 +21,14 @@ const PORT = Number(process.env.SMOKE_PORT ?? 4301);
 const BASE = `http://127.0.0.1:${PORT}`;
 const DB = join(work, 'data', 'smoke.sqlite');
 const OFFER_DB = join(work, 'data', 'tilbud.sqlite');
+const PRICE_DB = join(work, 'data', 'priser.sqlite');
 const SECRET = randomBytes(16).toString('hex');
 let log = '';
 let proc;
 const start = () => {
   proc = spawn(process.execPath, ['dist-server/index.mjs'], {
     cwd: work, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, NODE_ENV: 'production', PORT: String(PORT), SYNC_DB: DB, SYNC_SECRET: SECRET, OFFER_DB, TJEK_FETCH: '0' },
+    env: { PATH: process.env.PATH, NODE_ENV: 'production', PORT: String(PORT), SYNC_DB: DB, SYNC_SECRET: SECRET, OFFER_DB, TJEK_FETCH: '0', PRICE_DB, KASSALAPP_FETCH: '0' },
   });
   proc.stdout.on('data', (d) => { log += d; });
   proc.stderr.on('data', (d) => { log += d; });
@@ -71,6 +72,12 @@ check((await api('/api/offers', { method: 'POST' })).status === 405, '/api/offer
   const l0 = await lagret0.json();
   check(lagret0.status === 200 && l0.stored === true && l0.status === 'error' && l0.offers.length === 0, '/api/offers/lagret svarer (tom lagring, henting av: «error»)');
   check(existsSync(OFFER_DB), 'tilbudslagringen er en egen fil ved siden av synk-databasen');
+  // Kjedepriser fra Kassalapp: henting av (ingen kall), eget lager, endepunktet svarer «av» uten priser.
+  const pr = await fetch(BASE + '/api/priser');
+  const prb = await pr.json();
+  check(pr.status === 200 && prb.status === 'av' && prb.prices.length === 0 && prb.source === 'kassalapp', '/api/priser svarer (henting av: «av», ingen priser)');
+  check(existsSync(PRICE_DB) && PRICE_DB !== OFFER_DB, 'prislageret (Kassalapp) er en egen fil ved siden av tilbudslageret');
+  check((await fetch(BASE + '/api/priser?x=1')).status === 400, '/api/priser avviser spørreparametre');
   const av = await fetch(BASE + '/api/aviser');
   const avb = await av.json();
   check(av.status === 200 && avb.status === 'error' && avb.imagesAllowed === false && avb.catalogs.length === 0, '/api/aviser svarer (henting av, ingen bildeverter)');

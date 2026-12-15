@@ -31,7 +31,7 @@ let log = '';
 const server = (dir, port) => {
   const p = spawn(process.execPath, [resolve('dist-server/index.mjs')], {
     cwd: work, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir, SYNC_SECRET: 'backup-sjekk', TJEK_FETCH: '0' },
+    env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: dir, SYNC_SECRET: 'backup-sjekk', TJEK_FETCH: '0', KASSALAPP_FETCH: '0' },
   });
   p.stdout.on('data', (d) => { log += d; });
   p.stderr.on('data', (d) => { log += d; });

@@ -5,6 +5,9 @@ import { ALLERGENS, ALLERGEN_LABEL } from '../engine/allergens';
 import { DAYS, kr } from '../engine/format';
 import { catalog } from '../data/catalog';
 import { normalizeChain } from '../engine/chains';
+import type { Store } from '../engine/types';
+import { kassalappStoreName, type ChainPriceStatus } from '../prices/client';
+import { priceCoverageText } from './priceText';
 
 interface Props {
   state: AppState; update: (f: (s: AppState) => AppState) => void; onDone: () => void; hasPlan: boolean;
@@ -14,6 +17,10 @@ interface Props {
   lockWarnings?: string[];
   /** Melding om KI-utkast som er skjult av allergi-, kost- eller råvarefilteret (tom når ingen er skjult). */
   draftNote?: string;
+  /** Butikkene som kan velges: demobutikkene og Kassalapp-kjedene med ferske priser (standard: den faste katalogen). */
+  stores?: Store[];
+  /** Dekning per kjede for kjedepriser fra Kassalapp. */
+  priceChains?: ChainPriceStatus[];
 }
 const FOODS: [FoodTag, string][] = [['storfe', 'storfe'], ['svin', 'svin'], ['lam', 'lam'], ['kylling', 'kylling'], ['fisk', 'fisk'], ['skalldyr', 'skalldyr'], ['belgvekster', 'belgvekster']];
 const ALL = [true, true, true, true, true, true, true];
@@ -26,8 +33,13 @@ const Step = ({ label, n, on }: { label: string; n: number; on: (n: number) => v
     <button aria-label={`Flere ${label}`} onClick={() => on(n + 1)}>+</button></div>
 );
 
-export default function PlanForm({ state, update, onDone, hasPlan, chains = [], lockWarnings = [], draftNote = '' }: Props) {
+export default function PlanForm({ state, update, onDone, hasPlan, chains = [], lockWarnings = [], draftNote = '', stores = catalog.stores, priceChains = [] }: Props) {
   const s = state.settings;
+  // Et lagret valg av en Kassalapp-kjede som ikke er tilgjengelig nå (ingen ferske priser eller ingen svar) vises likevel.
+  const missing = [s.regularStoreId, ...s.storeIds].filter((id, i, a) => a.indexOf(id) === i && !stores.some((st) => st.id === id) && kassalappStoreName(id))
+    .map((id): Store => ({ id, name: `${kassalappStoreName(id)} – ikke tilgjengelig nå`, scope: 'kjede' }));
+  const shown = [...stores, ...missing];
+  const coverage = priceCoverageText(priceChains);
   const [timeDay, setTimeDay] = useState(() => Math.max(0, s.days.findIndex((d) => d.enabled)));
   // I en delt husstand uten filter på enheten åpnes kost og allergier med en gang (se banneret i App).
   const [more, setMore] = useState(() => !!state.sync && !hasDietFilter(state.settings));
@@ -65,7 +77,7 @@ export default function PlanForm({ state, update, onDone, hasPlan, chains = [], 
       </select>
       <h3>Foretrukket butikk</h3>
       <select className="field" value={s.regularStoreId} onChange={(e) => set({ regularStoreId: e.target.value, storeIds: [...new Set([...s.storeIds, e.target.value])] })}>
-        {catalog.stores.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+        {shown.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
       </select>
       <button className="link" onClick={() => setMore(!more)}>{more ? 'Skjul flere valg' : 'Flere valg (kost, allergener, flere butikker)'}</button>
       {more && (
@@ -97,10 +109,14 @@ export default function PlanForm({ state, update, onDone, hasPlan, chains = [], 
             Med allergi-, kost- eller råvarefilter brukes ikke KI-utkast som ikke er allergen-kontrollert av en person.</p>
           {draftNote && <p className="fine" role="note">{draftNote}</p>}
           <p>Butikker som sammenlignes:</p>
-          {catalog.stores.map((st) => (
+          {shown.map((st) => (
             <label key={st.id}><input type="checkbox" checked={s.storeIds.includes(st.id)} disabled={st.id === s.regularStoreId}
               onChange={() => set({ storeIds: s.storeIds.includes(st.id) ? s.storeIds.filter((x) => x !== st.id) : [...s.storeIds, st.id] })} /> {st.name} <small>(priser gjelder {st.scope})</small></label>
           ))}
+          {coverage.length > 0 && (
+            <div className="fine" role="note"><p>Kjedepriser fra Kassalapp (kassal.app): ordinær kjedepris med dato, ikke tilbud eller medlemspris, og ikke nødvendigvis prisen i ditt utsalg. Eldre enn 14 dager før handledagen vises som estimat. Bare kjeder der minst halvparten av varene har fersk pris kan velges.</p>
+              <ul>{coverage.map((t) => <li key={t}>{t}</li>)}</ul></div>
+          )}
           <label>Maks antall stopp <select value={s.maxStops} onChange={(e) => set({ maxStops: Number(e.target.value) as 1 | 2 })}><option value={1}>1</option><option value={2}>2</option></select></label>
           <label>Min. besparelse for en ekstra butikk: {kr(s.extraStoreThresholdOre)}
             <input type="range" min={0} max={20000} step={500} value={s.extraStoreThresholdOre} onChange={(e) => set({ extraStoreThresholdOre: Number(e.target.value) })} /></label>

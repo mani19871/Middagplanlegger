@@ -39,7 +39,7 @@ Spørsmål om personvern, innsyn og sletting: **kontakt@husvett.no**. **[ÅPENT 
 
 **Bare på enheten din (sendes ikke til oss):** postnummer, allergier og kostkrav (vegetar, valgte allergener, matvarer som skal unngås), valg du gjør i «Lag nå», og en kopi av alt over. Enheten din lagrer også nøkkelen som viser at den er med i husstanden.
 
-**Vi lagrer ikke:** e-post, passord, navn, adresse, posisjon, bilder, kvitteringer. Tilbud og priser fra Tjek lagres på serveren, men de handler om varer og sier ingenting om deg eller husstanden. **[ÅPENT Å17 – Eier: hvor lenge priser fra Tjek kan lagres, er ikke bekreftet med Tjek (pilot-sjekkliste E3).]**
+**Vi lagrer ikke:** e-post, passord, navn, adresse, posisjon, bilder, kvitteringer. Tilbud og priser fra Tjek og kjedepriser fra Kassalapp lagres på serveren, men de handler om varer og sier ingenting om deg eller husstanden. **[ÅPENT Å17 – Eier: hvor lenge priser fra Tjek kan lagres, er ikke bekreftet med Tjek (pilot-sjekkliste E3).]**
 
 | Annet | Hvorfor | Hvor lenge |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Når du legger inn allergier eller kostkrav, spør vi ikke om samtykke til å la
 - **Vi** (driftsansvarlig, rollen «Admin» i AVVR AS; rollen navngis ikke her) har tilgang når det trengs for drift og feilretting. **[ÅPENT Å16 – Eier: serveren deles med et annet prosjekt, og andre med administratortilgang på serveren kan teknisk lese databasen (pilot-sjekkliste C16, C17, B8). Eieren har akseptert risikoen for testserveren (C17), men tilgangslisten er ikke ført. Avgjør hva erklæringen skal si om dette; anbefalt: si det rett ut når listen er ført.]**
 - **Lagring av sikkerhetskopier** (krypterte): leverandør er ikke valgt. **[ÅPENT Å5 – Eier: leverandør, land og databehandleravtale for kopiene (pilot-sjekkliste A9, B6, C6).]**
 
-Tilbudsinformasjon hentes av vår server fra Tjek. Vi sender ikke opplysninger om deg eller husstanden din dit. **Unntak: bilder.** Når du åpner et tilbud med produktbilde eller blar i en kundeavis fra Tjek, henter enheten din bildene direkte fra Tjek. Tjek ser da IP-adressen til enheten din, nettlesertypen og når bildet ble hentet, men ikke hvilken side i appen du er på. Det skjer bare etter at du har trykket. **[ÅPENT Å13 – Fagperson: om Tjek er selvstendig behandlingsansvarlig for disse loggene, og om behandlingsgrunnlag må nevnes her. Ingen bildeproxy er bygget (beslutning 2026-11-22, pilot-sjekkliste D16).]**
+Tilbudsinformasjon hentes av vår server fra Tjek, og kjedepriser fra Kassalapp (kassal.app). Vi sender ikke opplysninger om deg eller husstanden din til noen av dem, og enheten din kontakter aldri Kassalapp. **Unntak: bilder.** Når du åpner et tilbud med produktbilde eller blar i en kundeavis fra Tjek, henter enheten din bildene direkte fra Tjek. Tjek ser da IP-adressen til enheten din, nettlesertypen og når bildet ble hentet, men ikke hvilken side i appen du er på. Det skjer bare etter at du har trykket. **[ÅPENT Å13 – Fagperson: om Tjek er selvstendig behandlingsansvarlig for disse loggene, og om behandlingsgrunnlag må nevnes her. Ingen bildeproxy er bygget (beslutning 2026-11-22, pilot-sjekkliste D16).]**
 
 **Overføring utenfor EØS:** vi har ikke bekreftet at dataene bare ligger i EØS. **[ÅPENT Å3 – Eier: bekreft land og datasenter. Er det EØS og leverandøren er i EØS: ingen overføring. Ellers: Fagperson avgjør overføringsgrunnlag. Det samme gjelder fjerntilgang fra leverandørens støtte og lagring av sikkerhetskopier (Å5).]**
 

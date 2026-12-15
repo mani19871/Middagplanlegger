@@ -1,4 +1,5 @@
 import { lunchDay } from './lunch';
+import { kassalappStoreName, type ChainPriceStatus } from '../prices/client';
 import { useState } from 'react';
 import type { AppState } from '../store';
 import type { Alternatives, Basket } from '../engine/types';
@@ -31,9 +32,11 @@ interface Props {
   mode: Mode; setMode: (m: Mode) => void;
   /** Brukerens valg fra handlelista: samme justering i bytteforslag, godkjenning som lager planversjon. */
   kit: ChangeKit;
+  /** Dekning per kjede for kjedepriser fra Kassalapp (tom uten svar). */
+  priceChains?: ChainPriceStatus[];
 }
 export type Mode = 'home' | 'plan' | 'edit' | 'trip';
-const storeName = (ctx: Ctx, id: string) => ctx.catalog.stores.find((s) => s.id === id)?.name ?? id;
+const storeName = (ctx: Ctx, id: string) => ctx.catalog.stores.find((s) => s.id === id)?.name ?? kassalappStoreName(id) ?? id;
 /**
  * «allergikravet ditt (gluten)», «kostkravet ditt (bare vegetar)», «råvarekravet ditt (fisk)», eller for et KI-utkast ved
  * aktive krav: «kravet om kontrollerte oppskrifter (KI-utkast, ikke allergen-kontrollert av en person ennå)».
@@ -56,7 +59,7 @@ function chainOptions(ctx: Ctx): { chain: string; label: string }[] {
 }
 const pill = (d: number) => (d === 0 ? { t: 'Samme pris', c: 'pill' } : d > 0 ? { t: `+${num(d / 100, 0)} kr på handelen`, c: 'pill up' } : { t: `−${num(-d / 100, 0)} kr på handelen`, c: 'pill down' });
 
-export default function WeekView({ state, update, ctx, alts, basket, activeStores, regenerate, openList, mode, setMode, offerTotal, approvedHints, kit }: Props) {
+export default function WeekView({ state, update, ctx, alts, basket, activeStores, regenerate, openList, mode, setMode, offerTotal, approvedHints, kit, priceChains = [] }: Props) {
   const { settings, slots } = state;
   const [sheet, setSheet] = useState<number | null>(null);
   const [pick, setPick] = useState<string | null>(null);
@@ -101,7 +104,7 @@ export default function WeekView({ state, update, ctx, alts, basket, activeStore
   const fmtP = (n: number) => num(n, 1);
 
   if (slots.length === 0 || mode === 'edit') {
-    return <PlanForm state={state} update={update} hasPlan={slots.length > 0} chains={chainOptions(ctx)}
+    return <PlanForm state={state} update={update} hasPlan={slots.length > 0} chains={chainOptions(ctx)} stores={ctx.catalog.stores} priceChains={priceChains}
       lockWarnings={lockNotes(true)} draftNote={draftNote}
       onDone={() => { regen(); setMode('plan'); }} />;
   }

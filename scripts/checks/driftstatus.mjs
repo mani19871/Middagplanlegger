@@ -53,7 +53,7 @@ esac
 // ---- ekte server (bygget) og falsk helse ----------------------------------------------------------------------------------
 const real = spawn(process.execPath, ['dist-server/index.mjs'], {
   cwd: APP_DIR, stdio: 'ignore',
-  env: { PATH: process.env.PATH, PORT: String(P_REAL), DATA_DIR: DATA, SYNC_SECRET: HEMMELIG_VERDI, TJEK_FETCH: '0' },
+  env: { PATH: process.env.PATH, PORT: String(P_REAL), DATA_DIR: DATA, SYNC_SECRET: HEMMELIG_VERDI, TJEK_FETCH: '0', KASSALAPP_FETCH: '0' },
 });
 process.on('exit', () => { real.kill('SIGKILL'); }); // ingen server blir liggende igjen, heller ikke ved feil
 let fakeHealth = { status: 200, body: {} };
