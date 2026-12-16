@@ -16,6 +16,7 @@ import type { OfferTotal } from '../engine/offerTotal';
 import { ChangePill, ChangeSheet, ChangesNote, DriftBanner, HistoryView, markable, SkippedLines, VersionConflictBanner, type ChangeKit } from './ListChanges';
 import { changeBlocked, versionsFor, type AdjustedBasket, type AdjustedLine } from '../engine/substitution';
 import { COOK_NOW_PREFIX } from '../engine/cookNow';
+import { cookNowLineWeek, manualAddedAt } from './cookNowLines';
 import { parseStapleLine, STAPLE_PREFIX, stapleStatus, stapleSuggestions } from '../engine/staples';
 import { stapleListFacts } from '../sync/list';
 import { STAPLE_INFO } from './StaplesView';
@@ -91,12 +92,14 @@ export default function ListView({ state, update, record, week, basket, offerTot
     return m && m.length > 0 ? <small className="who">✓ Avkrysset av {whoList(state, m.map((x) => x.by))}</small> : null;
   };
   // Basisvarer (engine/staples.ts): forslag som må godkjennes eller avvises, og godkjente linjer. En basisvarelinje
-  // krysses av for sin egen uke (linje-id per uke og vare), så krysset står også etter ukeskiftet.
+  // krysses av for sin egen uke (linje-id per uke og vare), så krysset står også etter ukeskiftet. Det samme gjelder
+  // «Lag nå»-linjer (V12; eldre linjer uten uke i id-en hører til uka de ble lagt til).
   const stapleFacts = useMemo(() => stapleListFacts(state.list), [state.list]);
   const stapleSugg = useMemo(() => stapleSuggestions(stapleStatus(state.settings.staples ?? [], state.inventory, stapleFacts, STAPLE_INFO), stapleFacts, week),
     [state.settings.staples, state.inventory, stapleFacts, week]);
-  const weekOf = (id: string) => parseStapleLine(id)?.week ?? week;
-  const lineMarks = (id: string) => (id.startsWith(STAPLE_PREFIX) ? checks(state.list, weekOf(id)) : marks).get(id) ?? [];
+  const addedAt = useMemo(() => manualAddedAt(state.list), [state.list]);
+  const weekOf = (id: string) => parseStapleLine(id)?.week ?? cookNowLineWeek(id, addedAt) ?? week;
+  const lineMarks = (id: string) => (weekOf(id) !== week ? checks(state.list, weekOf(id)) : marks).get(id) ?? [];
   const manualChecked = (id: string) => lineMarks(id).length > 0;
   const toggleManual = (id: string) => update((s) => recordList(s, toggleEvent(s.list, weekOf(id), id, stamp())));
   const manualLabel = (name: string, id: string) => {

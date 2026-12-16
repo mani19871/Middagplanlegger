@@ -197,7 +197,7 @@ export default function App() {
               <button className={pantryMode === 'basis' ? 'chip on' : 'chip'} aria-pressed={pantryMode === 'basis'} onClick={() => setPantryMode('basis')}>🧂 Basisvarer</button>
             </div>
             {pantryMode === 'lagnå'
-              ? <CookNowView state={state} update={update} ctx={ctx} />
+              ? <CookNowView state={state} update={update} ctx={ctx} week={week} />
               : pantryMode === 'basis'
                 ? <StaplesView state={state} update={update} record={record} week={week} openList={openList} />
                 : <PantryView state={state} record={record} week={week} ctx={ctx} basket={basket} openCookNow={() => { setPantryMode('lagnå'); focusAfterRender('lagna-tittel'); }} />}

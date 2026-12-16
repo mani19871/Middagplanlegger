@@ -201,16 +201,36 @@ export function cookNow(haveIn: HaveItem[], ctx: Ctx, opts: CookNowOptions): Coo
 
 /**
  * Prefiks for en manuell linje i handlelista fra «Legg manglende på handlelista»: bundet til rett og vare, så samme
- * vare for samme rett bare legges inn én gang (så lenge linja ikke er fjernet). Resten av id-en lages utenfor motoren.
+ * vare for samme rett bare legges inn én gang per uke (så lenge linja ikke er fjernet). Resten av id-en lages utenfor motoren.
  */
 export const COOK_NOW_PREFIX = 'lagnå:';
 export const cookNowLinePrefix = (recipeId: string, ingredient: string) => `${COOK_NOW_PREFIX}${recipeId}|${ingredient}:`;
+/** Prefiks for rett, vare og uke (V12): linja krysses av for sin egen uke, som basisvarer. */
+export const cookNowWeekPrefix = (recipeId: string, ingredient: string, week: string) => `${cookNowLinePrefix(recipeId, ingredient)}${week}:`;
 /**
- * Linje-id for en manglende vare: prefiks + antall linjer for samme rett og vare som er fjernet. Samme rett og vare lagt
- * på lista fra to enheter (eller mottatt to ganger) gir samme id og én linje; etter fjerning kan den legges til på nytt
- * (runde 2, V11; samme modell som householdLineId). `removed`: linje-id-er fra `manuell-fjern`.
+ * Linje-id for en manglende vare: `lagnå:<rett>|<vare>:<uke>:<n>`, der n er antall linjer for samme rett, vare og uke som
+ * er fjernet. Samme rett og vare lagt på lista fra to enheter i samme uke (eller mottatt to ganger) gir samme id og én
+ * linje; etter fjerning, eller i en ny uke, kan den legges til på nytt (runde 2, V11 og V12; samme modell som
+ * householdLineId og stapleLineId). `removed`: linje-id-er fra `manuell-fjern`.
  */
-export function cookNowLineId(recipeId: string, ingredient: string, removed: readonly string[]): string {
-  const prefix = cookNowLinePrefix(recipeId, ingredient);
+export function cookNowLineId(recipeId: string, ingredient: string, week: string, removed: readonly string[]): string {
+  const prefix = cookNowWeekPrefix(recipeId, ingredient, week);
   return `${prefix}${new Set(removed.filter((id) => id.startsWith(prefix))).size}`;
+}
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * Leser en «Lag nå»-linje-id. `week` er null for eldre linjer uten uke (`lagnå:<rett>|<vare>:<n>`); de regnes til uka
+ * de ble lagt til, som avgjøres utenfor motoren (tidspunktet ligger på hendelsen, ikke i id-en).
+ */
+export function parseCookNowLine(id: string): { recipe: string; ingredient: string; week: string | null } | null {
+  if (!id.startsWith(COOK_NOW_PREFIX)) return null;
+  const rest = id.slice(COOK_NOW_PREFIX.length);
+  const bar = rest.indexOf('|');
+  if (bar < 1) return null;
+  const colon = rest.indexOf(':', bar + 1);
+  if (colon <= bar + 1) return null;
+  const tail = rest.slice(colon + 1);
+  const second = tail.indexOf(':');
+  const week = second > 0 && ISO_DAY.test(tail.slice(0, second)) ? tail.slice(0, second) : null;
+  return { recipe: rest.slice(0, bar), ingredient: rest.slice(bar + 1, colon), week };
 }

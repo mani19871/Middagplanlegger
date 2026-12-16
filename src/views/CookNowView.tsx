@@ -4,13 +4,14 @@
 import { useMemo, useState } from 'react';
 import { recordList, stamp, type AppState } from '../store';
 import { deriveStock } from '../engine/inventory';
-import { cookNow, cookNowLineId, cookNowLinePrefix, emptyCookNowLocal, mergeHave, type CookNowLocal, type CookNowSuggestion } from '../engine/cookNow';
+import { cookNow, cookNowLineId, emptyCookNowLocal, parseCookNowLine, mergeHave, type CookNowLocal, type CookNowSuggestion } from '../engine/cookNow';
 import { hiddenUnreviewed, portionsOnDay, type Ctx } from '../engine/planner';
 import { amount, kr, num } from '../engine/format';
 import { manualLines } from '../sync/list';
 import { recipeAllergenText } from './allergenText';
 import { RecipeOriginNote, recipeBaseText, unreviewedHiddenText } from './RecipeOrigin';
-import { isoDate } from './dates';
+import { isoDate, weekStart } from './dates';
+import { cookNowLineChecked, cookNowLineWeek, manualAddedAt } from './cookNowLines';
 import { priceStatusText } from './priceText';
 import { ING_EMOJI } from './art';
 import { stapleStatus } from '../engine/staples';
@@ -18,7 +19,8 @@ import { stapleListFacts } from '../sync/list';
 import { STAPLE_INFO, stapleStateText } from './StaplesView';
 import { focusAfterRender } from './focus';
 
-interface Props { state: AppState; update: (f: (s: AppState) => AppState) => void; ctx: Ctx }
+/** `week`: uka handlelista viser (som i ListView); uten den brukes klokka. */
+interface Props { state: AppState; update: (f: (s: AppState) => AppState) => void; ctx: Ctx; week?: string }
 
 const SHOWN = 8;
 const TIMES = [15, 20, 30, 45, 60];
@@ -38,7 +40,8 @@ const QTY_RULE = 'den må være et helt tall over 0 (tomt felt betyr at mengden 
 export const COOK_QTY_ADD_INVALID = `Mengden er ikke lagt til: ${QTY_RULE}`;
 export const cookQtyChangeInvalid = (name: string) => `Mengden for ${name} er ikke endret: ${QTY_RULE}`;
 
-export default function CookNowView({ state, update, ctx }: Props) {
+export default function CookNowView({ state, update, ctx, week: weekProp }: Props) {
+  const week = weekProp ?? isoDate(weekStart());
   const { catalog, settings } = ctx;
   const local: CookNowLocal = state.cookNow ?? emptyCookNowLocal();
   const setLocal = (f: (l: CookNowLocal) => CookNowLocal) => update((s) => ({ ...s, cookNow: f(s.cookNow ?? emptyCookNowLocal()) }));
@@ -104,20 +107,31 @@ export default function CookNowView({ state, update, ctx }: Props) {
   };
   const reset = () => setLocal(() => emptyCookNowLocal());
 
-  const onList = (s: CookNowSuggestion, ingredient: string) => lines.some((m) => m.id.startsWith(cookNowLinePrefix(s.recipe.id, ingredient)));
+  // «Ligger på handlelista» (V12): en linje for samme rett og vare i denne uka, eller en fra en tidligere uke som ikke er
+  // krysset av. En linje som ble handlet en tidligere uke teller ikke, så varen kan legges på igjen.
+  const listedIn = (log: AppState['list'], ls: typeof lines, recipe: string, ingredient: string) => {
+    const at = manualAddedAt(log);
+    return ls.some((m) => {
+      const p = parseCookNowLine(m.id);
+      if (!p || p.recipe !== recipe || p.ingredient !== ingredient) return false;
+      const w = cookNowLineWeek(m.id, at) ?? week;
+      return w === week || !cookNowLineChecked(log, m.id, w);
+    });
+  };
+  const onList = (s: CookNowSuggestion, ingredient: string) => listedIn(state.list, lines, s.recipe.id, ingredient);
   const addMissing = (s: CookNowSuggestion) => {
     const todo = s.missing.filter((l) => !onList(s, l.ingredient));
     if (todo.length === 0) return;
     update((st) => {
       const cur = manualLines(st.list);
       const removed = st.list.flatMap((e) => (e.type === 'manuell-fjern' ? [e.lineId] : []));
-      const events = todo.filter((l) => !cur.some((m) => m.id.startsWith(cookNowLinePrefix(s.recipe.id, l.ingredient)))).map((l) => {
+      const events = todo.filter((l) => !listedIn(st.list, cur, s.recipe.id, l.ingredient)).map((l) => {
         const e = stamp();
         return {
           type: 'manuell' as const, ...e,
           line: {
-            // Fast id per rett og vare (ikke hendelsens id): to enheter gir én linje.
-            id: cookNowLineId(s.recipe.id, l.ingredient, removed).slice(0, 100),
+            // Fast id per rett, vare og uke (ikke hendelsens id): to enheter gir én linje.
+            id: cookNowLineId(s.recipe.id, l.ingredient, week, removed).slice(0, 100),
             text: `${l.name}: ${amount(l.need, l.unit)}`.slice(0, 200),
             note: `til ${s.recipe.name}`.slice(0, 200),
           },

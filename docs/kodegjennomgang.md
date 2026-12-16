@@ -13,7 +13,7 @@ Uavhengig gjennomgang av hele repoet på branch `claude/middagsplanner-app-wwuq1
 
 Oppdatert 2026-11-22: E7, S1 og S2 er rettet (se «Rettet»). Runde 2 (alt bygget etter `c137674`) står nederst: 21 funn, 17 rettet og 1 delvis.
 
-Oppdatert 2026-11-24 (oppfølging): V10, O8, O10, S6 og S7 fra første runde og M5, V16 og resten av V17 fra runde 2 er rettet. Åpne er nå V7, O5 og O4b (første runde) og V12 (runde 2). **Oppdatert 2026-11-25:** V7 (én aktiv fane) og O5 (delvis innsamling lagres) er rettet (se «Rettet»). O4b har fått telling av tilbud uten land, men står åpen til tallet er sett på ekte server. Åpne er O4b og V12. Se «Oppfølging 2026-11-24» nederst.
+Oppdatert 2026-11-24 (oppfølging): V10, O8, O10, S6 og S7 fra første runde og M5, V16 og resten av V17 fra runde 2 er rettet. Åpne er nå V7, O5 og O4b (første runde) og V12 (runde 2). **2026-12-16:** V12 er rettet (se tabellen for runde 2); V7 og O5 ble rettet 2026-11-25. Bare O4b står åpen. **Oppdatert 2026-11-25:** V7 (én aktiv fane) og O5 (delvis innsamling lagres) er rettet (se «Rettet»). O4b har fått telling av tilbud uten land, men står åpen til tallet er sett på ekte server. Åpne er O4b og V12. Se «Oppfølging 2026-11-24» nederst.
 
 ## Åpne funn (produktbeslutning eller for store til å rette her)
 
@@ -108,7 +108,7 @@ Testene ligger her:
 | Lav | 17 | 16 | 1 |
 | **Sum** | **21** | **20** | **1** |
 
-Oppdatert 2026-11-24: M5, V16 og resten av V17 er rettet. Bare V12 (produktbeslutning) er åpen.
+Oppdatert 2026-11-24: M5, V16 og resten av V17 er rettet. Bare V12 (produktbeslutning) er åpen. **2026-12-16:** V12 rettet etter anbefalingen; ingen åpne funn i runde 2.
 
 S8 og S9 er satt til Høy fordi definisjonen sier det: S8 stopper synk, og S9 er siste-skriving-vinner. Begge gjelder smale tilfeller. S12 bryter strengt tatt «arket skal ikke love mer enn koden gjør», men er satt til Lav etter virkning: forskjellen er sekunder mot minutter.
 
@@ -141,7 +141,7 @@ S8 og S9 er satt til Høy fordi definisjonen sier det: S8 stopper synk, og S9 er
 
 | # | Alv. | Fil:linje | Funn | Reproduksjon | Anbefaling |
 |---|---|---|---|---|---|
-| V12 | Lav | `src/views/ListView.tsx:84` | En «Lag nå»-linje som ble krysset av forrige uke, står som ikke krysset av etter ukeskiftet. «Lag nå» sier samtidig «✓ Ligger på handlelista». Basisvarelinjer beholder krysset for sin egen uke. | `kodegjennomgang2-ui.test.tsx`: «V12 …» (`it.fails`, beholdt) | Produktbeslutning, ikke endret 2026-11-24. **Anbefaling:** gi «Lag nå»-linjer uke i linje-id-en, som basisvarer (`lagnå:<rett>\|<vare>:<uke>:<n>`), og vis dem bare i uka de ble lagt til. Da beholder linja krysset i sin uke, «Lag nå» viser «✓ Ligger på handlelista» bare for gjeldende uke, og en ny uke kan legge varen på igjen. Eldre linjer uten uke gjenkjennes på prefikset og regnes til uka de ble lagt til (`at`). Alternativet (dokumentere at krysset bare gjelder aktiv uke, som for «Andre varer») er enklere, men lar «Lag nå» si «Ligger på handlelista» for en vare som er handlet. Krever endring i `cookNowLineId`, `ListView` og en test for idempotens på tvers av enheter (regel 8). |
+| V12 | Lav | `src/views/ListView.tsx:84` | En «Lag nå»-linje som ble krysset av forrige uke, står som ikke krysset av etter ukeskiftet. «Lag nå» sier samtidig «✓ Ligger på handlelista». Basisvarelinjer beholder krysset for sin egen uke. | `kodegjennomgang2-ui.test.tsx`: «V12 …» (`it.fails`, beholdt) | **Rettet 2026-12-16 etter anbefalingen** (`cookNowLineId(rett, vare, uke, fjernet)`, `parseCookNowLine` i `src/engine/cookNow.ts`; `src/views/cookNowLines.ts`; `CookNowView` får `week`). Linja krysses av for sin egen uke og vises til den fjernes (som basisvarer). «✓ Ligger på handlelista» gjelder en linje i denne uka eller en eldre linje som ikke er krysset av; en vare handlet forrige uke kan legges på igjen. Eldre id-er uten uke hører til uka `weekStart` ga da linja ble lagt til; et kryss satt i en senere uke på en slik eldre linje vises ikke. Tester: `kodegjennomgang2-ui.test.tsx` «V12 …» (tre, `it.fails` fjernet) og `lagna-ui.test.tsx` «V12: …». Opprinnelig: produktbeslutning, ikke endret 2026-11-24. **Anbefaling:** gi «Lag nå»-linjer uke i linje-id-en, som basisvarer (`lagnå:<rett>\|<vare>:<uke>:<n>`), og vis dem bare i uka de ble lagt til. Da beholder linja krysset i sin uke, «Lag nå» viser «✓ Ligger på handlelista» bare for gjeldende uke, og en ny uke kan legge varen på igjen. Eldre linjer uten uke gjenkjennes på prefikset og regnes til uka de ble lagt til (`at`). Alternativet (dokumentere at krysset bare gjelder aktiv uke, som for «Andre varer») er enklere, men lar «Lag nå» si «Ligger på handlelista» for en vare som er handlet. Krever endring i `cookNowLineId`, `ListView` og en test for idempotens på tvers av enheter (regel 8). |
 
 **Åpne funn fra første runde, kontrollert på nytt:**
 - **Gjelder fortsatt:** V7 (to faner, nå også `cookNow`), V10, O8 (`/api/offers` uten ratebegrensning; `/api/offers/lagret` og `/api/aviser` har den) og O10.
@@ -219,7 +219,7 @@ Nå står det «Henter serverens oppbevaringstid …» til svaret kommer (`reten
 - **V7 (to faner):** krever fletting av hele `AppState` eller én aktiv fane. Anbefaling i tabellen øverst. **Rettet 2026-11-25 med én aktiv fane** (se «Rettet»).
 - **O5 (delvis resultat ved Tjek-feil):** produktvalg. **Rettet 2026-11-25:** det som er hentet lagres, runden regnes som feilet (se «Rettet»).
 - **O4b (landfilter):** krever ekte Tjek-svar. Anbefaling i tabellen øverst.
-- **V12 («Lag nå»-kryss ved ukeskifte):** produktbeslutning. Anbefaling i tabellen for runde 2. `it.fails`-testen er beholdt.
+- **V12 («Lag nå»-kryss ved ukeskifte):** rettet 2026-12-16 etter anbefalingen (tabellen for runde 2).
 
 **Tester som er endret (ingen slettet eller svekket):**
 - `planner.test.ts`, M5: `it.fails` er blitt `it`, med samme forventninger. To nye tester er lagt til.

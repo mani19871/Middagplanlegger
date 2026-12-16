@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { catalog } from '../data/catalog';
 import { defaultSettings } from '../data/defaults';
 import { totalWithOffers } from '../engine/offerTotal';
-import { cookNowLineId, cookNowLinePrefix } from '../engine/cookNow';
+import { cookNowLineId, cookNowLinePrefix, cookNowWeekPrefix, parseCookNowLine } from '../engine/cookNow';
 import type { Ctx } from '../engine/planner';
 import { initialState, type AppState } from '../store';
 import type { ListEvent } from '../sync/list';
@@ -31,10 +31,11 @@ describe('kodegjennomgang runde 2: visninger', () => {
   it('V11 «Lag nå»: samme rett og vare lagt på lista fra to enheter gir én linje (én gang per rett og vare)', () => {
     // Før rettingen: linje-id = prefiks + enhetens egen hendelses-id (src/views/CookNowView.tsx), så to enheter som trykket
     // «Legg manglende på handlelista» før de hadde synket, fikk to linjer. Nå er id-en fast per rett og vare.
-    const idA = cookNowLineId('bolognese', 'lok', []);
-    const idB = cookNowLineId('bolognese', 'lok', []);
+    const idA = cookNowLineId('bolognese', 'lok', W, []);
+    const idB = cookNowLineId('bolognese', 'lok', W, []);
     expect(idA).toBe(idB);
     expect(idA.startsWith(cookNowLinePrefix('bolognese', 'lok'))).toBe(true);
+    expect(idA).toBe(`lagnå:bolognese|lok:${W}:0`);
     const s: AppState = {
       ...initialState,
       list: [
@@ -44,13 +45,13 @@ describe('kodegjennomgang runde 2: visninger', () => {
     };
     expect(text(list(s)).match(/Løk: 1 stk/g)).toHaveLength(1);
     // Etter fjerning kan den legges til på nytt med ny id.
-    expect(cookNowLineId('bolognese', 'lok', [idA])).not.toBe(idA);
+    expect(cookNowLineId('bolognese', 'lok', W, [idA])).not.toBe(idA);
   });
 
-  // ÅPENT (runde 2, V12, produktbeslutning): avkrysningen gjelder bare den aktive uka. Når det avgjøres, bytt it.fails.
-  it.fails('V12 «Lag nå»-linje krysset av forrige uke står som ikke krysset av etter ukeskiftet (basisvarer beholder krysset)', () => {
+  // Rettet (runde 2, V12): «Lag nå»-linjer har uke i linje-id-en og krysses av for sin egen uke, som basisvarer.
+  it('V12 eldre «Lag nå»-linje uten uke, krysset av forrige uke, står fortsatt som krysset av etter ukeskiftet', () => {
     const p = cookNowLinePrefix('bolognese', 'lok');
-    const lineId = `${p}a1`;
+    const lineId = `${p}a1`; // eldre format: uka avgjøres av når linja ble lagt til (fredag 2026-11-20 → uka 2026-11-16)
     const s: AppState = {
       ...initialState,
       list: [
@@ -58,10 +59,28 @@ describe('kodegjennomgang runde 2: visninger', () => {
         { type: 'kryss', id: 'k1', at: '2026-11-20T11:00:00.000Z', by: 'enhet-a', week: '2026-11-16', key: lineId },
       ],
     };
-    // Uka linja ble handlet: krysset.
     expect(list(s, '2026-11-16')).toMatch(/<li class="done"><input type="checkbox" aria-label="Løk: 1 stk, avkrysset/);
-    // Neste uke: linja ligger fortsatt på lista, men står som ikke handlet.
     expect(list(s, W)).toMatch(/<li class="done"><input type="checkbox" aria-label="Løk: 1 stk, avkrysset/);
+  });
+
+  it('V12 ny «Lag nå»-linje med uke beholder krysset i sin uke; et kryss i en annen uke gjelder ikke linja', () => {
+    const lineId = cookNowLineId('bolognese', 'lok', '2026-11-16', []);
+    const base = [manual('a1', '2026-11-18T10:00:00.000Z', 'enhet-a', lineId, 'Løk: 1 stk', 'til Spagetti bolognese')];
+    const checked: AppState = { ...initialState, list: [...base, { type: 'kryss', id: 'k1', at: '2026-11-18T11:00:00.000Z', by: 'enhet-a', week: '2026-11-16', key: lineId }] };
+    expect(list(checked, W)).toMatch(/<li class="done"><input type="checkbox" aria-label="Løk: 1 stk, avkrysset/);
+    const wrongWeek: AppState = { ...initialState, list: [...base, { type: 'kryss', id: 'k1', at: '2026-11-24T11:00:00.000Z', by: 'enhet-a', week: W, key: lineId }] };
+    expect(list(wrongWeek, W)).not.toMatch(/avkrysset/);
+  });
+
+  it('V12 linje-id: uke tolkes, eldre id-er gir uke null, og to enheter i samme uke gir samme id (regel 8)', () => {
+    expect(parseCookNowLine(`lagnå:bolognese|lok:${W}:2`)).toEqual({ recipe: 'bolognese', ingredient: 'lok', week: W });
+    expect(parseCookNowLine('lagnå:bolognese|lok:a1')).toEqual({ recipe: 'bolognese', ingredient: 'lok', week: null });
+    expect(parseCookNowLine('lagnå:bolognese|lok:0')).toEqual({ recipe: 'bolognese', ingredient: 'lok', week: null });
+    expect(parseCookNowLine('basis:2026-11-16|ris')).toBeNull();
+    expect(cookNowLineId('bolognese', 'lok', '2026-11-16', [])).not.toBe(cookNowLineId('bolognese', 'lok', W, []));
+    // Fjerning i én uke påvirker ikke telleren i en annen.
+    const old = cookNowLineId('bolognese', 'lok', '2026-11-16', []);
+    expect(cookNowLineId('bolognese', 'lok', W, [old])).toBe(`${cookNowWeekPrefix('bolognese', 'lok', W)}0`);
   });
 
   it('V13 en «hus:»-linje som ikke kan tolkes (uten #n) vises under «Fra kundeaviser», så den kan fjernes', () => {

@@ -12,6 +12,8 @@ import { initialState, type AppState } from '../store';
 import CookNowView from '../views/CookNowView';
 import ListView from '../views/ListView';
 import { totalWithOffers } from '../engine/offerTotal';
+import { cookNowLineId } from '../engine/cookNow';
+import type { ListEvent } from '../sync/list';
 
 const html = (C: unknown, props: Record<string, unknown>) => renderToStaticMarkup(createElement(C as ComponentType<Record<string, unknown>>, props));
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&quot;|&amp;/g, ' ').replace(/\s+/g, ' ');
@@ -23,7 +25,7 @@ function render(over: Partial<Settings> = {}, inventory: InventoryEvent[] = [], 
   const settings = { ...defaultSettings, ...over };
   const state: AppState = { ...initialState, settings, inventory, ...extra };
   const ctx: Ctx = { catalog, settings, offers: [], shopDate: '2026-11-23' };
-  return text(html(CookNowView, { state, update: noop, ctx }));
+  return text(html(CookNowView, { state, update: noop, ctx, week: '2026-11-23' }));
 }
 
 describe('Lag nå (visning)', () => {
@@ -85,5 +87,23 @@ describe('Lag nå (visning)', () => {
     expect(t).toContain('Løk: 1 stk');
     expect(t).toContain('ikke med i beregnet sum');
     expect(t).not.toContain('Fra kundeaviser');
+  });
+  it('V12: «Ligger på handlelista» bare når varen ikke er handlet; handlet forrige uke kan legges på igjen', () => {
+    const inv = [count('kjottdeig', 400, 1), count('pasta', 500, 2), count('tomat', 800, 3)];
+    const ings = ['pasta', 'kjottdeig', 'tomat', 'lok', 'olje', 'salt'];
+    const lines = (week: string): ListEvent[] => ings.map((i, n) =>
+      ({ type: 'manuell', id: `m${n}`, at: '2026-11-18T10:00:00.000Z', by: 'enhet-test', line: { id: cookNowLineId('bolognese', i, week, []), text: i, note: 'til Spagetti bolognese' } }));
+    const ticks = (week: string): ListEvent[] => ings.map((i, n) =>
+      ({ type: 'kryss', id: `k${n}`, at: '2026-11-18T11:00:00.000Z', by: 'enhet-test', week, key: cookNowLineId('bolognese', i, week, []) }));
+    const button = (list: ListEvent[]) => {
+      const state: AppState = { ...initialState, inventory: inv, list };
+      const ctx: Ctx = { catalog, settings: defaultSettings, offers: [], shopDate: '2026-11-23' };
+      const h = html(CookNowView, { state, update: noop, ctx, week: '2026-11-23' });
+      return h.match(/aria-label="Legg manglende for Spagetti bolognese på handlelista"[^>]*>([^<]*)</u)?.[1];
+    };
+    expect(button([])).toBe('🛒 Legg manglende på handlelista');
+    expect(button(lines('2026-11-16'))).toBe('✓ Ligger på handlelista'); // forrige uke, ikke handlet
+    expect(button([...lines('2026-11-16'), ...ticks('2026-11-16')])).toBe('🛒 Legg manglende på handlelista'); // handlet forrige uke
+    expect(button([...lines('2026-11-23'), ...ticks('2026-11-23')])).toBe('✓ Ligger på handlelista'); // handlet denne uka
   });
 });
