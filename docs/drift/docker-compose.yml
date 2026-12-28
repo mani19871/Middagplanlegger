@@ -8,7 +8,8 @@
 #   docker compose --env-file .env.drift ps                  # «healthy» etter ca. 30 sekunder
 #
 # Vei B (port 80/443 er opptatt av en annen webserver på maskinen): docker-compose.bak-proxy.yml legges oppå via
-# COMPOSE_FILE i .env.drift; se docs/installasjon-ubuntu.md.
+# COMPOSE_FILE i .env.drift; se docs/installasjon-ubuntu.md. Kjører den webserveren selv i Docker, brukes
+# docker-compose.bak-proxy-docker.yml i stedet.
 #
 # Bare Caddy publiserer porter. Appen (8787) er ikke nåbar utenfra: det er et krav for TRUST_PROXY=1, ellers kan
 # hvem som helst forfalske IP-adressen sin i ratebegrensningen.

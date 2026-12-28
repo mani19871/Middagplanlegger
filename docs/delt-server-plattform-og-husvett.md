@@ -50,7 +50,7 @@ Kommandoene i guidens avsnitt 1 (L1–L23) **leser bare** og endrer ingenting. R
 | --- | --- | --- |
 | Bruker noe port 80 og 443? | L3, L4 | Tom liste: vei A. Nginx, Caddy eller noe annet: vei B. |
 | Er Docker installert, og fra hvor? | L7, L8 | Ikke installer på nytt. Finnes den fra Ubuntu, bruk den. |
-| Kjører det containere som bruker portene? | L9 | `docker-proxy` på 80/443 betyr at en container eier portene. Stopp og spør. |
+| Kjører det containere som bruker portene? | L9 | `docker-proxy` på 80/443 betyr at en container eier portene: vei B med webserver i Docker (guiden, 6D). |
 | Er det ledig disk og minne? | L12, L13 | Minst ca. 10 GB ledig disk. Husvett begrenses til 2,5 GB minne. |
 | Går det planlagte jobber som rydder Docker? | L18 | `docker system prune` kan slette databasen. Avtal først. |
 | Brannmur og IPv6? | L14–L16 | Port 80 og 443 må være åpne. Gammel AAAA-oppføring kan ødelegge sertifikatet. |
@@ -58,11 +58,13 @@ Kommandoene i guidens avsnitt 1 (L1–L23) **leser bare** og endrer ingenting. R
 
 ## 3. To veier
 
-**Vei A: portene er ledige (valgt for Plattform-serveren).** Husvett får sin egen Caddy som tar 80 og 443, henter sertifikat og sender trafikken til appen. Dette er `docs/drift/docker-compose.yml` slik det står. På Plattform-serveren settes `PUBLIC_BIND_IP` i `.env.drift` til serverens offentlige IPv4-adresse (aldri i repoet), så Caddy ikke binder `10.8.0.1:443`, som Plattforms testmiljø skal bruke; uten den kolliderer de (prøvd i sandkassen). Appen publiseres ikke på verten i det hele tatt. Med `PUBLIC_BIND_IP` svarer Husvett bare på IPv4, så det skal ikke være AAAA-oppføringer for `husvett.no`.
+**Oppdatert 2026-12-28:** eieren rapporterer at port 80 og 443 nå er opptatt på serveren. Da gjelder **vei B**, og guiden (0C) har kommandoene.
 
-**Vei B: plattformen bruker portene.** Husvett kjører bare appen på `127.0.0.1` på en egen port (standard 8790). Plattformens egen webserver (Nginx eller Caddy) får ett nytt vertsoppsett som sender `husvett.no` videre til appen. Filen `docs/drift/docker-compose.bak-proxy.yml` brukes. Husvett skal ikke ha en egen Caddy på denne veien.
+**Vei A: portene er ledige (valgt for Plattform-serveren i november, gjelder ikke lenger).** Husvett får sin egen Caddy som tar 80 og 443, henter sertifikat og sender trafikken til appen. Dette er `docs/drift/docker-compose.yml` slik det står. På Plattform-serveren settes `PUBLIC_BIND_IP` i `.env.drift` til serverens offentlige IPv4-adresse (aldri i repoet), så Caddy ikke binder `10.8.0.1:443`, som Plattforms testmiljø skal bruke; uten den kolliderer de (prøvd i sandkassen). Appen publiseres ikke på verten i det hele tatt. Med `PUBLIC_BIND_IP` svarer Husvett bare på IPv4, så det skal ikke være AAAA-oppføringer for `husvett.no`.
 
-Guiden har eksakte oppsett for både Nginx og Caddy, og sier at du skal ta sikkerhetskopi av plattformens konfigurasjon før du legger til noe. Guiden stopper og ber om hjelp hvis serveren har noe uvanlig (Traefik, Apache, `real_ip`, `trusted_proxies`, og så videre).
+**Vei B: plattformen bruker portene.** Husvett kjører bare appen på `127.0.0.1` på en egen port (standard 8790). Plattformens egen webserver (Nginx eller Caddy) får ett nytt vertsoppsett som sender `husvett.no` videre til appen. Filen `docs/drift/docker-compose.bak-proxy.yml` brukes. Husvett skal ikke ha en egen Caddy på denne veien. Kjører webserveren selv i Docker, åpnes ingen port: en liten inngang (`husvett-inngang`) står på webserverens Docker-nettverk (`docker-compose.bak-proxy-docker.yml`).
+
+Guiden har eksakte oppsett for både Nginx og Caddy, og sier at du skal ta sikkerhetskopi av plattformens konfigurasjon før du legger til noe. Guiden stopper og ber om hjelp hvis serveren har noe uvanlig (Apache, `real_ip`, `trusted_proxies`, og så videre).
 
 ## 4. Det som må være adskilt
 

@@ -1,0 +1,62 @@
+# Vei B når webserveren som bruker port 80/443, SELV kjører i Docker (avsnitt 6D i docs/installasjon-ubuntu.md). Legges
+# OPPÅ docker-compose.yml. ferdigstill.sh --bak-proxy <nettverk> setter dette opp; for hånd, i .env.drift:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.bak-proxy-docker.yml
+#   PROXY_NETWORK=<nettverket webserverens container står på>
+#
+# Ingen port publiseres på verten. En liten videresender («husvett-inngang») står på webserverens nettverk og sender alt
+# videre til appen på vårt eget nettverk. Webserveren skal sende husvett.no til http://husvett-inngang:8787.
+#
+# Hvorfor ikke koble appen rett på nettverket: Compose gir alltid containeren tjenestenavnet («app») som navn på hvert
+# nettverk. Har et annet prosjekt også en «app» der, ville webserveren deres kunne sendt deres trafikk til oss. Navnet
+# «husvett-inngang» kolliderer ikke, og de andre containerne når bare denne ene porten, aldri appens nettverk.
+#
+# Videresendingen er ren TCP og endrer ingen HTTP-hoder, så TRUST_PROXY=1 er fortsatt riktig med NØYAKTIG én webserver foran:
+# den må sette eller legge til klientens adresse sist i X-Forwarded-For.
+services:
+  app:
+    networks:
+      default:
+        aliases: [husvett-app]  # entydig navn: «app» kan finnes på begge nettverkene til videresenderen
+  husvett-inngang:
+    image: middagsplanlegger:pilot  # samme image som appen; ingenting nytt hentes
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    depends_on:
+      app:
+        condition: service_healthy
+    command:
+      - node
+      - -e
+      - |
+        const net = require('node:net');
+        net.createServer((inn) => {
+          const ut = net.connect(8787, 'husvett-app');
+          const lukk = () => { inn.destroy(); ut.destroy(); };
+          for (const s of [inn, ut]) { s.on('error', lukk); s.setTimeout(120000, lukk); }
+          inn.pipe(ut); ut.pipe(inn);
+        }).listen(8787);
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks: [default, proxy]
+    read_only: true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  caddy:
+    profiles: ["egen-caddy"]
+
+networks:
+  proxy:
+    external: true              # finnes fra før og eies av webserverens prosjekt; vi lager eller sletter det aldri
+    name: ${PROXY_NETWORK:?Sett PROXY_NETWORK i .env.drift}

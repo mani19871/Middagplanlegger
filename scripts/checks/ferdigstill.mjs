@@ -22,21 +22,29 @@ function oppsett() {
   const fake = (name, body) => { const f = join(bin, name); writeFileSync(f, `#!/usr/bin/env bash\n${body}\n`); chmodSync(f, 0o755); };
   fake('docker', `echo "$*" >> "$STATE/docker.log"
 case "$*" in
-  *"up -d --build app") [[ -n "\${F_BYGG_FEIL:-}" ]] && exit 1; touch "$STATE/app" ;;
+  *"up -d --build app"*) [[ -n "\${F_BYGG_FEIL:-}" ]] && exit 1; touch "$STATE/app" ;;
   *"up -d") touch "$STATE/caddy" ;;
   *"ps -q app") [[ -f "$STATE/app" ]] && echo appid; true ;;
   *"ps -q --status running caddy") [[ -f "$STATE/caddy" ]] && echo caddyid; true ;;
+  "ps --no-trunc"*) echo "annen1|/srv/annet"; [[ -f "$STATE/app" ]] && echo "vaar|$DRIFT_T"; [[ -n "\${F_BORTE:-}" && -f "$STATE/app" ]] || echo "annen2|" ;;
+  "ps --format"*) [[ -n "\${F_CONTAINER:-}" ]] && echo "c1|deres-proxy|0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp"; echo "c2|deres-app|3000/tcp" ;;
+  *NetworkSettings*) echo "\${F_NETT:-bridge edge} " ;;
+  "network inspect edge") ;;
+  "network inspect"*) exit 1 ;;
+  *"ps -q husvett-inngang") [[ -f "$STATE/app" ]] && echo inngangid; true ;;
   inspect*) [[ -n "\${F_SYK:-}" ]] && echo unhealthy || echo healthy ;;
   "volume ls -q") echo "\${F_VOLUM:-annet_volum}" ;;
 esac`);
   fake('ip', `case "$*" in
+  "-6 -o addr"*) echo "2: eth0 inet6 2001:db8::7/64" ;;
   *"route get"*) echo "1.1.1.1 via 203.0.113.1 dev eth0 src \${F_IP:-${IP}} uid 0" ;;
   *addr*) echo "1: lo inet 127.0.0.1/8"; echo "2: eth0 inet ${IP}/24"; echo "3: wg0 inet ${WG}/24" ;;
 esac`);
-  fake('ss', `echo "LISTEN 0 1 \${F_LYTTER:-${WG}:443} 0.0.0.0:*"`);
+  fake('ss', `case "$*" in *:80*:443*|*:443*) ;; *) p="\${2//[^0-9]/}"; [[ " \${F_PORTER:-} " == *" $p "* ]] && echo "LISTEN 0 1 127.0.0.1:$p 0.0.0.0:*"; exit 0 ;; esac
+echo "LISTEN 0 1 \${F_LYTTER:-${WG}:443} 0.0.0.0:*"`);
   fake('getent', `if [[ "$1" == ahostsv4 ]]; then a="\${F_A:-${IP}}"; [[ "$2" == www.* ]] && a="\${F_A_WWW:-$a}"; [[ "$a" == ingen ]] && exit 2; echo "$a STREAM $2"; echo "$a DGRAM"
 else [[ -n "\${F_AAAA:-}" ]] && echo "$F_AAAA STREAM $2" || echo "::ffff:${IP} STREAM $2"; fi`);
-  fake('curl', '[[ -f "$STATE/caddy" && -z "${F_NEDE:-}" ]] && echo \'{"status":"ok","dbOk":true}\' || exit 7');
+  fake('curl', '[[ ( -f "$STATE/caddy" || -n "${F_PROXY_OK:-}" ) && -z "${F_NEDE:-}" ]] && echo \'{"status":"ok","dbOk":true}\' || exit 7');
   fake('age', 'exit 0');
   fake('systemctl', `echo "$*" >> "$STATE/systemctl.log"
 case "$*" in
@@ -46,7 +54,7 @@ case "$*" in
 esac`);
   const kjor = (args = [], env = {}) => {
     const r = spawnSync('bash', [join(drift, 'ferdigstill.sh'), ...args], { encoding: 'utf8', env: {
-      PATH: `${bin}:${process.env.PATH}`, STATE: state, HUSVETT_UNIT_DIR: units, HUSVETT_BACKUP_ENV: join(t, 'backup.env'), HUSVETT_BACKUP_DEST: backup, HUSVETT_WAIT_S: '1', ...env } });
+      PATH: `${bin}:${process.env.PATH}`, STATE: state, DRIFT_T: drift, HUSVETT_UNIT_DIR: units, HUSVETT_BACKUP_ENV: join(t, 'backup.env'), HUSVETT_BACKUP_DEST: backup, HUSVETT_WAIT_S: '1', ...env } });
     return { code: r.status, ut: r.stdout + r.stderr };
   };
   const les = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
@@ -91,6 +99,29 @@ const lekker = (o, ut) => [IP, ANNEN, WG, verdi(o.env(), 'SYNC_SECRET')[0]].some
   check(r.code === 2 && o.backupEnv().includes(NOKKEL), 'en annen nøkkel overskriver ikke den som er satt', r.ut);
   check(!/down|prune|volume rm|volume create/.test(o.docker()), 'ingen kommandoer som stopper eller sletter noe');
 }
+{ // Vei B: webserver rett på serveren
+  const o = oppsett(); const opptatt = { F_LYTTER: '0.0.0.0:443' };
+  let r = o.kjor(['--bak-proxy', 'vert'], { ...opptatt, F_PORTER: '8790', F_AAAA: '2001:db8::7' }); const env = o.env();
+  check(verdi(env, 'COMPOSE_FILE').join() === 'docker-compose.yml:docker-compose.bak-proxy.yml' && verdi(env, 'APP_PORT').join() === '8791' && !verdi(env, 'PUBLIC_BIND_IP').length, 'vert: riktig Compose-fil, første ledige port, ingen PUBLIC_BIND_IP', r.ut);
+  check(r.code === 1 && /videresending til http:\/\/127\.0\.0\.1:8791 \(avsnitt 6B eller 6C\)/.test(r.ut) && /up -d --build app$/m.test(o.docker()) && !/up -d$/m.test(o.docker()), 'vert: appen startes, egen Caddy ikke, og målet står i utskriften', r.ut);
+  check(!/AAAA/.test(r.ut) && /andre containerne på serveren kjører som før/.test(r.ut) && !lekker(o, r.ut), 'vert: serverens egen AAAA er greit, og andre containere er uendret', r.ut);
+  r = o.kjor([], { ...opptatt, F_PROXY_OK: '1', F_PORTER: '8791' });
+  check(o.env() === env && /svarer med gyldig sertifikat/.test(r.ut) && r.code === 1, 'vert: ny kjøring uten valg husker veien og porten; bare backup gjenstår', r.ut);
+  r = o.kjor([], { ...opptatt, F_AAAA: '2001:db8::99' }); check(/AAAA-oppføring som ikke peker/.test(r.ut), 'vert: fremmed AAAA må fjernes', r.ut);
+  r = o.kjor([], { ...opptatt, F_IP: '192.168.1.5' }); check(r.code === 1 && /kontroller selv/.test(r.ut), 'vert: intern adresse (NAT) stopper ikke', r.ut);
+  r = o.kjor(['--bak-proxy', 'edge'], opptatt); check(r.code === 2 && o.env() === env, 'bytte av vei gjøres ikke av skriptet', r.ut);
+}
+{ // Vei B: webserver i Docker
+  let o = oppsett(); const opptatt = { F_LYTTER: '0.0.0.0:443', F_CONTAINER: '1' };
+  let r = o.kjor(['--bak-proxy', 'edge'], opptatt); const env = o.env();
+  check(verdi(env, 'PROXY_NETWORK').join() === 'edge' && verdi(env, 'COMPOSE_FILE').join() === 'docker-compose.yml:docker-compose.bak-proxy-docker.yml', 'docker: riktig Compose-fil og nettverk', r.ut);
+  check(r.code === 1 && /http:\/\/husvett-inngang:8787 \(avsnitt 6D\)/.test(r.ut) && /up -d --build app husvett-inngang$/m.test(o.docker()), 'docker: appen og inngangen startes, og målet står i utskriften', r.ut);
+  check(!/network (connect|create|rm)|restart|stop|exec/.test(o.docker()), 'docker: andres nettverk og containere endres ikke', o.docker());
+  r = o.kjor(['--sjekk'], { ...opptatt, F_PROXY_OK: '1' }); check(o.env() === env && /svarer med gyldig/.test(r.ut), 'docker: --sjekk endrer ikke noe', r.ut);
+  o = oppsett(); r = o.kjor([ '--bak-proxy', 'edge'], { ...opptatt, F_BORTE: '1' }); check(r.code === 1 && /1 container\(e\) som ikke er våre/.test(r.ut), 'en annen container forsvinner under oppstart: sier fra', r.ut);
+  for (const n of ['finnesikke', 'bridge', 'host']) { o = oppsett(); r = o.kjor(['--bak-proxy', n], opptatt); check(r.code === 2 && !verdi(o.env(), 'COMPOSE_FILE').length && !/up -d/.test(o.docker()), `docker: nettverket «${n}» avvises før noe startes`, r.ut); }
+  check(oppsett().kjor(['--bak-proxy']).code === 2, '--bak-proxy uten verdi gir 2');
+}
 { // Stopp i stedet for å gjette
   let o = oppsett();
   let r = o.kjor([], { F_IP: '192.168.1.5' });
@@ -100,11 +131,15 @@ const lekker = (o, ut) => [IP, ANNEN, WG, verdi(o.env(), 'SYNC_SECRET')[0]].some
   o = oppsett(); writeFileSync(o.envFil, `DOMENE=husvett.no\nSYNC_SECRET=egen\nPUBLIC_BIND_IP=${ANNEN}\n`);
   r = o.kjor(); check(r.code === 2 && /finnes ikke på denne serveren/.test(r.ut) && !lekker(o, r.ut), 'adresse som ikke finnes på serveren: stopper', r.ut);
   o = oppsett(); writeFileSync(o.envFil, `DOMENE=husvett.no\nSYNC_SECRET=egen\nCOMPOSE_FILE=a.yml:b.yml\n`);
-  r = o.kjor(); check(r.code === 2 && /vei B/.test(r.ut), 'vei B: stopper', r.ut);
+  r = o.kjor(); check(r.code === 2 && /ikke kjenner/.test(r.ut), 'ukjent COMPOSE_FILE: stopper', r.ut);
   o = oppsett(); r = o.kjor([], { F_VOLUM: 'husvett_middag-data' });
   check(r.code === 2 && /DATA_VOLUME/.test(r.ut) && !/up -d/.test(o.docker()), 'et annet datavolum finnes: stopper før appen startes med tom database', r.ut);
   o = oppsett(); r = o.kjor([], { F_LYTTER: '0.0.0.0:443' });
-  check(r.code === 2 && /port 80 eller 443/.test(r.ut) && !/up -d$/m.test(o.docker()), 'port 443 opptatt på alle adresser: Caddy startes ikke', r.ut);
+  check(r.code === 2 && /port 80 eller 443/.test(r.ut) && /--bak-proxy vert/.test(r.ut) && !/up -d/.test(o.docker()), 'port 443 opptatt på alle adresser: starter ingenting og foreslår vei B', r.ut);
+  o = oppsett(); r = o.kjor([], { F_LYTTER: '0.0.0.0:443', F_CONTAINER: '1' });
+  check(r.code === 2 && /«deres-proxy»/.test(r.ut) && /nettverkene: edge\./.test(r.ut) && !/bridge/.test(r.ut), 'webserver i Docker: navngir containeren og nettverket som kan brukes', r.ut);
+  r = o.kjor(['--sjekk'], { F_LYTTER: '0.0.0.0:443', F_CONTAINER: '1', F_NETT: 'bridge' });
+  check(r.code === 1 && /ikke på et eget Docker-nettverk/.test(r.ut), 'webserver bare på standardnettverket: sier fra', r.ut);
   o = oppsett(); r = o.kjor([], { F_BYGG_FEIL: '1' }); check(r.code === 2 && /kunne ikke bygges/.test(r.ut), 'bygg som feiler: stopper', r.ut);
   o = oppsett(); r = o.kjor([], { F_SYK: '1' }); check(r.code === 2 && /ble ikke frisk/.test(r.ut), 'app som ikke blir frisk: stopper', r.ut);
   o = oppsett(); r = o.kjor([], { F_NEDE: '1' }); check(r.code === 1 && /svarer ikke herfra/.test(r.ut), 'nettadressen svarer ikke: står som gjenstående', r.ut);

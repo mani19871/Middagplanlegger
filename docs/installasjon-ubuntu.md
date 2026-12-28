@@ -53,13 +53,13 @@ Les også: [`hosting.md`](hosting.md) (bakgrunn, miljøvariabler, avsnitt 8 om D
 
 **Nye funn (rapportert av installasjonsøkta på eierens PC, 2026-11-22; ikke kontrollert av oss; stemmer ikke med det Plattform opplyste):** (1) **`administrator` har `sudo` uten passord** i `sudoers.d` (Plattform opplyste «har passord og `sudo`»); (2) **`AllowUsers` står i to linjer**: én med bare `mani` og én med `mani koordinator husvett-drift` (Plattform opplyste én liste uten `administrator`). Hvordan sshd leser de to linjene, er ikke kontrollert; `sudo sshd -T | grep -i allowusers` viser gjeldende verdi (bare lesing). Disse to funnene gjør ikke avvikene i C17 mindre. **Plattform-koordinatoren har sluttet å følge opp Husvett:** spørsmål om serveren går direkte via eieren, ikke via Plattform.
 
-**Konklusjon: vei A** (avsnitt 6A), med `PUBLIC_BIND_IP` satt til serverens offentlige IPv4-adresse i `.env.drift`. Appens egen port publiseres ikke i det hele tatt i vei A. Det meste av leseskjemaet i avsnitt 1 er besvart av Plattform; bare punktene i lesepakken under gjenstår.
+**Konklusjon 2026-11-22 (gjelder ikke lenger, port 80/443 er nå opptatt; se 0C): vei A** (avsnitt 6A), med `PUBLIC_BIND_IP` satt til serverens offentlige IPv4-adresse i `.env.drift`. Appens egen port publiseres ikke i det hele tatt i vei A. Det meste av leseskjemaet i avsnitt 1 er besvart av Plattform; bare punktene i lesepakken under gjenstår.
 
 ### 0A.1 Ikke rør (avtale med Plattform-prosjektet)
 
 Husvett-arbeid skal **aldri**:
 
-- endre, lese inn eller kopiere noe i `/srv/stacks` (`plattform`, `akkreditering`), `/srv/edge` eller `/home/mani/plattform`;
+- endre, lese inn eller kopiere noe i `/srv/stacks` (`plattform`, `akkreditering`), `/srv/edge` eller `/home/mani/plattform` (**ett unntak i vei B:** blokken for `husvett.no` i webserverens oppsett, lagt inn av eieren eller etter avtale, 0C);
 - endre WireGuard (`wg0`, `10.8.0.1/24`, port 51820/udp), `ufw`, `fail2ban` eller SSH-oppsettet (`/etc/ssh/sshd_config*`, `AllowUsers`);
 - binde noe til port 443 (eller andre porter) på `10.8.0.1`;
 - røre Plattforms Docker-nettverk, -volumer, -containere eller -images (bare Husvetts eget Compose-prosjekt `middagsplanlegger`, fra `/srv/husvett/middagsplanlegger/docs/drift`);
@@ -172,23 +172,44 @@ docker volume ls | grep -E 'husvett|middagsplanlegger'                         #
 
 ### 0C. Snarveien: gjør ferdig serveren med ett skript (2026-12-28)
 
-[`drift/ferdigstill.sh`](drift/ferdigstill.sh) gjør avsnitt 5, 6A, 9.2 og timerne i 9B for vei A. Det er trygt å kjøre flere ganger: det som finnes, beholdes, og ingenting slettes. Det viser aldri hemmeligheter eller IP-adresser. Logg inn på serveren som en bruker med `sudo` (`husvett-drift` utløp etter planen 22.12.2026; bruk ellers `mani`), og kjør:
+**Status på serveren 2026-12-28 (rapportert av eieren, ikke kontrollert av oss):** ingen Husvett-containere eller -datavolumer finnes, koden ligger på en gammel gren, og **port 80 og 443 er opptatt av andre tjenester**. Tabellen i 0A («ingenting lytter», vei A) gjelder derfor ikke lenger: Husvett skal inn **bak webserveren som alt kjører (vei B)**. Hvilken webserver det er, er ikke kjent ennå.
+
+[`drift/ferdigstill.sh`](drift/ferdigstill.sh) gjør avsnitt 5, oppstarten i 6A–6D, 9.2 og timerne i 9B. Det er trygt å kjøre flere ganger: det som finnes, beholdes, og ingenting slettes. Det viser aldri hemmeligheter eller IP-adresser, og **endrer aldri webserveren eller andre tjenester**. Logg inn som en bruker med `sudo` (`husvett-drift` utløp etter planen 22.12.2026; bruk ellers `mani`).
+
+**1. Hent siste versjon og se etter** (de to siste linjene endrer ingenting på serveren):
 
 ```sh
 cd /srv/husvett/middagsplanlegger
 sudo -u "$(stat -c %U .)" git fetch origin
 sudo -u "$(stat -c %U .)" git checkout claude/project-thread-bfquta
-cd docs/drift && sudo ./ferdigstill.sh
+sudo -u "$(stat -c %U .)" git pull --ff-only
+cd docs/drift && sudo ./ferdigstill.sh --sjekk
+sudo docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
 ```
 
-1. **Første kjøring** lager `SYNC_SECRET`, finner `PUBLIC_BIND_IP` og starter appen. Peker DNS fortsatt på webhotellet, startes ikke Caddy, og skriptet sier hvilke oppføringer som må endres.
-2. **Endre DNS** hos one.com (avsnitt 4): A for `@` og `www` til serverens IPv4, og fjern AAAA for begge. E-postoppføringene skal stå urørt.
-3. **Lag backup-nøkkelen** på en PC (9.1). Bare den offentlige linjen (`age1…`) skal på serveren.
-4. **Kjør på nytt:** `sudo ./ferdigstill.sh --backup-nokkel age1…`. Skriptet starter Caddy, henter sertifikat, tar en prøvekopi og slår på daglig kopi og driftsstatus. `sudo ./ferdigstill.sh --sjekk` viser når som helst hva som mangler, uten å endre noe.
+Er port 80/443 opptatt, sier `--sjekk` hva som bruker dem og hvilken kommando som passer.
 
-Skriptet stopper med forklaring i stedet for å gjette når det finnes et annet datavolum (0B), når serveren bare har en intern adresse, når port 80/443 er opptatt, og når `.env.drift` er satt opp for vei B. **Gjenstår for hånd etterpå:** kopi utenfor serveren (9.4), gjenopprettingsøvelsen (9.5) og kontroll utenfra (8).
+**2. Start appen** med den ene som passer (skriptet husker valget til neste gang):
+
+| Hva som bruker port 80/443 | Kommando | Webserveren skal sende til |
+| --- | --- | --- |
+| Ingenting (vei A) | `sudo ./ferdigstill.sh` | – (vår egen Caddy) |
+| Nginx eller Caddy rett på serveren, eller i Docker med `network_mode: host` | `sudo ./ferdigstill.sh --bak-proxy vert` | `http://127.0.0.1:8790` (skriptet sier fra hvis det ble en annen port) |
+| En webserver i Docker (Caddy, Nginx, Nginx Proxy Manager, Traefik) | `sudo ./ferdigstill.sh --bak-proxy <nettverk>` | `http://husvett-inngang:8787` |
+
+Etterpå sammenligner skriptet hvilke andre containere som kjørte før og etter, og sier fra hvis noen er borte.
+
+**3. Endre DNS** hos one.com (avsnitt 4): A for `@` og `www` til serverens IPv4. Fjern AAAA hvis den ikke peker på denne serveren. E-postoppføringene skal stå urørt. I vei B må DNS være riktig **før** webserveren skal hente sertifikat.
+
+**4. Vei B: legg inn `husvett.no` i webserveren** (6B, 6C eller 6D). Dette er den eneste endringen utenfor `/srv/husvett`, gjøres for hånd, og avtales med den som eier webserveren. Ta kopi av oppsettet først, prøv det (`nginx -t`, `caddy validate`), og bruk **reload**, ikke omstart.
+
+**5. Lag backup-nøkkelen** på en PC (9.1), og kjør `sudo ./ferdigstill.sh --backup-nokkel age1…`. Bare den offentlige linjen skal på serveren. `sudo ./ferdigstill.sh --sjekk` viser når som helst hva som mangler, uten å endre noe.
+
+Skriptet stopper med forklaring i stedet for å gjette når port 80/443 er opptatt og veien ikke er valgt, når det finnes et annet datavolum (0B), når nettverket ikke finnes, og i vei A når serveren bare har en intern adresse. **Gjenstår for hånd etterpå:** kopi utenfor serveren (9.4), gjenopprettingsøvelsen (9.5) og kontroll utenfra (8).
 
 **Prøvd 2026-12-28:** `npm run check:ferdigstill` (falske programmer), og hele løpet i sandkassen med ekte Docker 29.10, ekte Caddy, ekte `age` og imaget bygget fra `Dockerfile`: gammel DNS, riktig DNS, prøvekopi, `--sjekk` og `driftstatus.sh` uten feil. **Ikke prøvd:** eierens server, ekte DNS og Let's Encrypt (sandkassen brukte `localhost` og Caddys eget sertifikat), og timerne under ekte systemd.
+
+**Vei B, prøvd samme dag** med ekte Docker og en annen webserver på port 80/443: Caddy i Docker (HTTPS med eget sertifikat, `www`-videresending) og Nginx i Docker (bare http). Nabotjenesten het med vilje også `app`, og svarte riktig før, under og etter; ingen av de andre containerne ble startet på nytt. Med Husvett stoppet kunne Nginx startes på nytt uten at den andre siden falt ned. `backup.sh` og `driftstatus.sh` virker i vei B. `--bak-proxy vert` ga appen bare på `127.0.0.1:8790`. **Ikke prøvd:** serverens faktiske webserver, Traefik og Nginx Proxy Manager. Imaget i denne prøven var bygget tidligere samme dag.
 
 ---
 
@@ -234,7 +255,7 @@ Kommandoene under **endrer ingenting** på serveren. Kjør dem i rekkefølge og 
 | **Ingenting lytter på 80 eller 443** | **A** (avsnitt 6A) | Vår egen Caddy tar port 80/443 og henter sertifikat selv. Finnes Docker fra før (L7), bruk den; ikke installer på nytt |
 | **`nginx` som tjeneste på verten** (L20 viser `nginx.service` aktiv) | **B med Nginx** (avsnitt 6B) | Ett nytt vertsoppsett i Nginx; ingenting annet endres |
 | **`caddy` som tjeneste på verten** (L20 viser `caddy.service` aktiv) | **B med Caddy** (avsnitt 6C) | Én ny blokk i deres Caddyfile |
-| **`docker-proxy`** på 80/443, eller `traefik`, eller en container i L9 med `:80->`/`:443->` | **Stopp, spør utvikleren** | Webserveren kjører selv i Docker. Den når ikke `127.0.0.1` på verten, så vei B fungerer ikke uendret. Ikke dekket eller prøvd her |
+| **`docker-proxy`** på 80/443, eller `traefik`, eller en container i L9 med `:80->`/`:443->` | **B med webserver i Docker** (avsnitt 6D) | Webserveren når ikke `127.0.0.1` på verten. Husvett får derfor en liten inngang på webserverens Docker-nettverk |
 | **`apache2`** | **Stopp, spør utvikleren** | Apache som proxy er mulig, men ikke skrevet eller prøvd |
 | **Noe annet eller uklart** | **Stopp, spør utvikleren** | – |
 
@@ -662,6 +683,77 @@ Blokken er validert med `caddy validate` (Caddy 2, alpine-imaget) og prøvd i sa
 
 ---
 
+## 6D. Vei B med webserver i Docker
+
+For Caddy, Nginx, Nginx Proxy Manager eller Traefik som selv kjører i en container og har port 80/443. (Kjører den med `network_mode: host`, bruk `--bak-proxy vert` og 6B/6C.)
+
+**Slik henger det sammen.** Husvett åpner ingen port på serveren. En liten videresender, `husvett-inngang`, står på webserverens Docker-nettverk og sender videre til appen på Husvetts eget nettverk. Appen selv kobles ikke til: den heter `app` i Compose, og har et annet prosjekt også en `app` på nettverket, kunne trafikken deres havnet hos oss. Webserverens container og nettverk endres ikke.
+
+**1. Finn nettverket** (bare lesing). Bytt `<webserver>` med containernavnet fra `docker ps`:
+
+```sh
+sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' <webserver>
+```
+
+Velg nettverket webserveren deler med tjenestene den videresender til. Står den bare på `bridge`, stopp og spør: standardnettverket har ikke navneoppslag.
+
+**2. Start Husvett:** `sudo ./ferdigstill.sh --bak-proxy <nettverk>`.
+
+**3. Legg inn `husvett.no` i webserveren.** Ta kopi av oppsettet først. DNS må peke hit før sertifikatet hentes. Webserveren må sette klientens adresse i `X-Forwarded-For` (alle under gjør det); står det en CDN foran, spør først.
+
+*Caddy* (ny blokk nederst i Caddyfile):
+
+```caddyfile
+husvett.no {
+	encode zstd gzip
+	reverse_proxy husvett-inngang:8787
+	header {
+		Referrer-Policy no-referrer
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+}
+
+www.husvett.no {
+	redir https://husvett.no{uri} permanent
+}
+```
+
+Prøv, og last inn på nytt: `docker exec <webserver> caddy validate --config /etc/caddy/Caddyfile`, så `docker exec <webserver> caddy reload --config /etc/caddy/Caddyfile`. Viser containeren fortsatt gammelt innhold, er bare én fil montert og editoren har byttet den ut; da må eieren av webserveren velge tidspunkt for en omstart.
+
+*Nginx* (ny fil i mappen webserveren leser). `resolver` og variabelen er viktige: uten dem nekter Nginx å starte når Husvett er nede, og **da faller de andre sidene også**.
+
+```nginx
+server {
+    listen 80;
+    server_name husvett.no www.husvett.no;
+    access_log off;
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set $husvett http://husvett-inngang:8787;
+    location / {
+        proxy_pass $husvett;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+`docker exec <webserver> nginx -t && docker exec <webserver> nginx -s reload`. Legg så til HTTPS på samme måte som for de andre sidene på serveren, og `www`-omdirigering og kort HSTS som i 6B, steg 7.
+
+*Nginx Proxy Manager* (**ikke prøvd**): ny «Proxy Host» for `husvett.no`, skjema `http`, vertsnavn `husvett-inngang`, port `8787`, sertifikat fra Let's Encrypt med «Force SSL». Lag en «Redirection Host» fra `www.husvett.no` til `https://husvett.no`. Den fører egen tilgangslogg med IP-adresser, som er personopplysninger: avklar loggtiden før pilot.
+
+*Traefik* (**ikke prøvd**): bruk en fil i mappen for filoppsett («file provider»), med samme `entryPoints` og `certResolver` som de andre tjenestene, regelen ``Host(`husvett.no`)`` og adressen `http://husvett-inngang:8787`. Har Traefik ikke filoppsett, spør utvikleren.
+
+**4. Kontroller:** de andre sidene på serveren virker fortsatt, og `sudo ./ferdigstill.sh --sjekk` sier at `https://husvett.no` svarer.
+
+**Godt å vite:** så lenge Husvett kjører, kan ikke Docker slette webserverens nettverk. `docker compose down` i webserverens prosjekt stopper containerne deres som før, men sier at nettverket er i bruk. Skal det bort, stopp Husvett først.
+
+**Angre:** fjern blokken, last webserveren inn på nytt, og kjør `sudo docker compose --env-file .env.drift stop` i `docs/drift`.
+
+---
+
 ## 7. Isolasjon fra plattformprosjektet
 
 **Navnene i tabellen er slik guiden er skrevet. Rapportert fra installasjonen 2026-11-22 (0B, ikke kontrollert av oss): prosjekt, nettverk og volumer heter `husvett_…`, og brukeren er `husvett-drift`.**
@@ -672,11 +764,11 @@ Dette er bygget inn i oppsettet; avsnittet forklarer hva som skiller Husvett fra
 | --- | --- | --- |
 | Egen bruker og mappe | `husvett` (på Plattform-serveren rapportert som `husvett-drift`) eier `/srv/husvett` (750). Kode i `/srv/husvett/middagsplanlegger`, hemmeligheter i `.env.drift` (600) | `ls -la /srv/husvett` |
 | Eget Compose-prosjekt | `name: middagsplanlegger` i `docker-compose.yml`; containerne heter `middagsplanlegger-app-1` (og `-caddy-1` i vei A) | `docker compose --env-file .env.drift ps` |
-| Eget Docker-nettverk | Compose lager `middagsplanlegger_default`. Koble det **aldri** til plattformprosjektets nettverk, og koble aldri plattformens containere til vårt | `docker network inspect middagsplanlegger_default --format '{{range .Containers}}{{.Name}} {{end}}'` skal bare vise Husvett-containere |
+| Eget Docker-nettverk | Compose lager `middagsplanlegger_default`. Koble aldri appen til plattformprosjektets nettverk, og aldri plattformens containere til vårt. Med webserver i Docker (6D) står bare `husvett-inngang` på webserverens nettverk | `docker network inspect middagsplanlegger_default --format '{{range .Containers}}{{.Name}} {{end}}'` skal bare vise Husvett-containere |
 | Eget databasevolum | `middagsplanlegger_middag-data` (og `…caddy-data`/`…caddy-config` i vei A). Deles ikke med noe annet. Ligger under `/var/lib/docker/volumes/`, som bare root kan lese | `docker volume ls` |
 | Ressursgrenser | Appen: høyst 2 GB minne, 2 prosessorer, 256 prosesser. Caddy (vei A): 512 MB, 1 prosessor. Satt i `docker-compose.yml` | `docker stats --no-stream` |
 | Egen sikkerhetskopimappe | `/srv/husvett/backup` (700, root), egen nøkkel og egen slettefrist | `ls -la /srv/husvett/backup` |
-| Porter | Vei A: bare Caddy publiserer 80/443, på Plattform-serveren bare på den offentlige adressen (`PUBLIC_BIND_IP`), aldri på `10.8.0.1`; appen har ingen port ut. Vei B: appen bare på `127.0.0.1:8790` | `docker compose --env-file .env.drift ps` (kolonnen PORTS) |
+| Porter | Vei A: bare Caddy publiserer 80/443, på Plattform-serveren bare på den offentlige adressen (`PUBLIC_BIND_IP`), aldri på `10.8.0.1`; appen har ingen port ut. Vei B: appen bare på `127.0.0.1:8790`, eller ingen port i det hele tatt (6D) | `docker compose --env-file .env.drift ps` (kolonnen PORTS) |
 
 **Hva isolasjonen ikke dekker (viktig for personvernet):**
 
