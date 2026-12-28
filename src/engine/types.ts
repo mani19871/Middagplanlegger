@@ -65,7 +65,14 @@ export interface Settings {
    * kurv, butikksum, sammenligning eller filtre.
    */
   householdGroups?: string[];
+  /**
+   * Ordinære priser husstanden selv har skrevet inn (engine/ownPrices.ts). Delt i innstillingsdokumentet, flettet per
+   * produkt og butikk. Legges i katalogen med `withOwnPrices` før planmotoren kalles.
+   */
+  ownPrices?: OwnPrice[];
 }
+/** Egen pris per pakke: produkt, butikk, øre og datoen den ble skrevet inn (ÅÅÅÅ-MM-DD). */
+export interface OwnPrice { product: string; store: string; ore: number; observed: string }
 /**
  * En basisvare: valg fra den generelle lista (`src/data/staples.ts`) eller egen vare (`egen:<navn>`, med `name`).
  * `min` (i varens enhet) bare for varer som kan telles i matskapet; uten `min` brukes nivå («har / snart tom / tom»).

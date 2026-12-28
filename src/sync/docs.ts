@@ -4,10 +4,12 @@
 //  - begge sider har samme verdi: ingen konflikt,
 //  - begge har endret feltet ulikt: KONFLIKT. Lokal verdi beholdes inntil brukeren velger. Ingen siste-skriving-vinner.
 // Felt: planen per dag («slot:<dag>»), «approved» og «option»; innstillingene per toppfelt, unntatt basisvarene som
-// flettes per vare («basis:<id>»), så to enheter som legger til hver sin basisvare ikke får konflikt.
+// flettes per vare («basis:<id>») og egne priser som flettes per produkt og butikk («pris:<produkt>|<butikk>»), så to
+// enheter som legger til hver sin ikke får konflikt.
 // Ren og deterministisk. Validering deles med serveren (server/sync/api.ts).
-import type { Settings, Slot, Staple } from '../engine/types';
+import type { OwnPrice, Settings, Slot, Staple } from '../engine/types';
 import { isValidStaples, STAPLE_LIMITS } from '../engine/staples';
+import { isValidOwnPrices, normalizeOwnPrices, OWN_PRICE_LIMITS, ownPriceKey } from '../engine/ownPrices';
 import { isValidHouseholdGroups } from '../engine/household';
 import { HOUSEHOLD_RULES } from '../data/household';
 import { stapleChoices } from '../data/staples';
@@ -36,6 +38,10 @@ export function stable(v: unknown): string {
 
 /** Felt per basisvare i innstillingsdokumentet. */
 const STAPLE_FIELD = 'basis:';
+/** Felt per egen pris (produkt og butikk). */
+const PRICE_FIELD = 'pris:';
+/** Lister som flettes per element, med taket for hvor mange dokumentet kan ha. */
+const ITEM_LIMITS: [prefix: string, count: number][] = [[STAPLE_FIELD, STAPLE_LIMITS.count], [PRICE_FIELD, OWN_PRICE_LIMITS.count]];
 /** Basisvarene i fast rekkefølge (etter id), uten tom liste, slik dokumentet lagrer dem. */
 export const normalizeStaples = (staples: Staple[] | undefined): Staple[] | undefined =>
   staples && staples.length > 0 ? [...staples].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : undefined;
@@ -52,6 +58,9 @@ export function fieldsOf(name: DocName, body: DocBody): Record<string, unknown> 
   const staples = rest.staples;
   delete rest.staples;
   if (Array.isArray(staples)) for (const s of staples as Staple[]) rest[`${STAPLE_FIELD}${s.id}`] = s;
+  const own = rest.ownPrices;
+  delete rest.ownPrices;
+  if (Array.isArray(own)) for (const p of own as OwnPrice[]) rest[`${PRICE_FIELD}${ownPriceKey(p)}`] = p;
   return rest;
 }
 
@@ -63,12 +72,15 @@ export function fromFields(name: DocName, f: Record<string, unknown>): DocBody {
   }
   const out: Record<string, unknown> = {};
   const staples: Staple[] = [];
+  const own: OwnPrice[] = [];
   for (const k of Object.keys(f).sort()) {
     if (f[k] === undefined) continue;
     if (k.startsWith(STAPLE_FIELD)) staples.push(f[k] as Staple);
+    else if (k.startsWith(PRICE_FIELD)) own.push(f[k] as OwnPrice);
     else out[k] = f[k];
   }
   if (staples.length > 0) out.staples = staples.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (own.length > 0) out.ownPrices = normalizeOwnPrices(own);
   return out as unknown as SettingsDoc;
 }
 
@@ -87,13 +99,15 @@ export function merge3(name: DocName, base: DocBody, mine: DocBody, theirs: DocB
   for (const k of keys) {
     const sb = stable(b[k]), sm = stable(m[k]), st = stable(t[k]);
     if (sm === st || st === sb) out[k] = m[k];
-    else if (sm === sb && !cautious) { out[k] = t[k]; if (m[k] === undefined && k.startsWith(STAPLE_FIELD)) added.push(k); }
+    else if (sm === sb && !cautious) { out[k] = t[k]; if (m[k] === undefined) added.push(k); }
     else { out[k] = m[k]; conflicts.push(k); }
   }
-  // Basisvarer lagt til på begge sider kan til sammen gå over taket, og da ville dokumentet vært ugyldig og aldri sendt
-  // (runde 2, S8). Den andre sidens nye basisvarer blir da konflikter (lokal verdi står), så brukeren velger.
-  const staples = Object.keys(out).filter((k) => k.startsWith(STAPLE_FIELD) && out[k] !== undefined).length;
-  if (name === 'innstillinger' && staples > STAPLE_LIMITS.count) for (const k of added) { out[k] = m[k]; conflicts.push(k); }
+  // Basisvarer eller egne priser lagt til på begge sider kan til sammen gå over taket, og da ville dokumentet vært
+  // ugyldig og aldri sendt (runde 2, S8). Den andre sidens nye blir da konflikter (lokal verdi står), så brukeren velger.
+  if (name === 'innstillinger') for (const [prefix, limit] of ITEM_LIMITS) {
+    const count = Object.keys(out).filter((k) => k.startsWith(prefix) && out[k] !== undefined).length;
+    if (count > limit) for (const k of added) if (k.startsWith(prefix)) { out[k] = m[k]; conflicts.push(k); }
+  }
   return { merged: fromFields(name, out), conflicts: conflicts.sort() };
 }
 
@@ -118,6 +132,10 @@ export const fieldText = (k: string) => {
     const id = k.slice(STAPLE_FIELD.length);
     return `basisvaren ${stapleChoices.find((c) => c.id === id)?.name ?? (id.startsWith('egen:') ? id.slice(5).replace(/-/g, ' ') : id)}`;
   }
+  if (k.startsWith(PRICE_FIELD)) {
+    const [product, store] = k.slice(PRICE_FIELD.length).split('|');
+    return `egen pris på ${catalog.products.find((p) => p.id === product)?.name ?? product} (${catalog.stores.find((s) => s.id === store)?.name ?? store.split(':').pop()})`;
+  }
   return FIELD_TEXT[k] ?? k;
 };
 
@@ -130,7 +148,7 @@ export const fieldText = (k: string) => {
  */
 const SETTINGS_KEYS: Record<keyof SettingsDoc, true> = {
   eaters: true, days: true, budgetOre: true, storeIds: true, regularStoreId: true, maxStops: true,
-  extraStoreThresholdOre: true, useOffers: true, offerChains: true, staples: true, householdGroups: true,
+  extraStoreThresholdOre: true, useOffers: true, offerChains: true, staples: true, householdGroups: true, ownPrices: true,
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -177,7 +195,9 @@ export function isValidDoc(name: string, body: unknown): body is DocBody {
       // Basisvarer (valgfritt): id fra den generelle lista eller egen vare med kort, renset navn; minstemengde (engine/staples.ts).
       && isValidStaples(body.staples, { choices: stapleChoices, ingredients: catalog.ingredients })
       // Varegrupper for husholdningsvarer (valgfritt): bare id-er fra den generelle lista (engine/household.ts), ingen fritekst.
-      && isValidHouseholdGroups(body.householdGroups, HOUSEHOLD_RULES);
+      && isValidHouseholdGroups(body.householdGroups, HOUSEHOLD_RULES)
+      // Egne priser (valgfritt): produkt, butikk, øre og dato, ingen fritekst (engine/ownPrices.ts).
+      && isValidOwnPrices(body.ownPrices);
   }
   return false;
 }

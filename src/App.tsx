@@ -32,6 +32,7 @@ import { classifyHousehold } from './engine/household';
 import { HOUSEHOLD_RULES } from './data/household';
 import { FOOD_TERMS } from './offers/household';
 import { fetchPrices, kassalappStoreName, withKassalapp, type PriceApiResponse } from './prices/client';
+import { withOwnPrices } from './engine/ownPrices';
 
 const TABS = ['Uka', 'Kundeaviser', 'Handleliste', 'Matskap'] as const;
 type Tab = (typeof TABS)[number] | 'Husstand';
@@ -112,11 +113,13 @@ export default function App() {
   }, []);
   const day = shopDate();
   const priced = useMemo(() => withKassalapp(catalog, prices, day), [prices, day]);
+  // Egne priser fra husstanden legges oppå butikkprisene før motoren (engine/ownPrices.ts).
+  const planCatalog = useMemo(() => withOwnPrices(priced.catalog, state.settings.ownPrices, day), [priced.catalog, state.settings.ownPrices, day]);
   const week = isoDate(weekStart());
   // Beholdningen planen trekker fra: bekreftet hjemme + kjøpt og ikke brukt, uten ukas egen handel (se inventory.ts).
   const stockJson = JSON.stringify(deriveStock(state.inventory, { planWeek: week }).total);
-  const ctx = useMemo(() => ({ catalog: priced.catalog, settings: state.settings, offers: hints, shopDate: day, stock: JSON.parse(stockJson) as Record<string, number> }),
-    [priced.catalog, state.settings, hints, day, stockJson]);
+  const ctx = useMemo(() => ({ catalog: planCatalog, settings: state.settings, offers: hints, shopDate: day, stock: JSON.parse(stockJson) as Record<string, number> }),
+    [planCatalog, state.settings, hints, day, stockJson]);
   // Valgt Kassalapp-kjede som ikke kan brukes nå (ingen svar eller for få ferske priser): varene får ukjent pris, aldri demopris.
   const kassalappMissing = [state.settings.regularStoreId, ...state.settings.storeIds]
     .some((id) => !!kassalappStoreName(id) && !priced.catalog.stores.some((s) => s.id === id));

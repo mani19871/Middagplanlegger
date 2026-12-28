@@ -8,6 +8,8 @@ import { connect, docAnchors, isDirty, lostDoc, pendingCount, receiveDoc, resolv
 import { fieldText, merge3 } from './docs';
 import { customStapleId, STAPLE_LIMITS, stapleLineId, stapleStatus, stapleSuggestions } from '../engine/staples';
 import { stapleChoices } from '../data/staples';
+import { normalizeOwnPrices } from '../engine/ownPrices';
+import type { OwnPrice } from '../engine/types';
 import type { Staple } from '../engine/types';
 import { activeChanges, applyChange, changeLineId, notFoundEvent, substituteEvent, versionsFor, type AdjustedLine, type ListChange } from '../engine/substitution';
 import * as act from '../listActions';
@@ -871,5 +873,53 @@ describe('kodegjennomgang runde 2: «Last ned mine data» på enheten', () => {
     expect(rev).toMatch(/^[0-9a-f]{12}$/);
     const text = exportText(buildExport(a.state, a.id, '2026-11-23T12:00:00.000Z', null));
     expect(text).not.toContain(rev); // faktisk: med under enhet.lagretPåEnheten.sync.docs.*.revs
+  });
+});
+
+describe('egne priser i husstanden', () => {
+  const own = (product: string, ore: number, store = 'demoA') => ({ product, store, ore, observed: '2026-11-22' });
+  const set = (d: Device, ownPrices: OwnPrice[] | undefined) => { d.state = { ...d.state, settings: { ...d.state.settings, ownPrices } }; };
+  const get = (d: Device) => d.state.settings.ownPrices;
+
+  it('priser på ulike varer eller i ulike butikker flettes uten konflikt', async () => {
+    const { a, b } = await pair();
+    set(a, [own('pasta500', 1990)]);
+    set(b, [own('pasta500', 2490, 'demoB')]);
+    await a.sync(); await b.sync(); await a.sync();
+    for (const d of [a, b]) {
+      expect(get(d)).toEqual([own('pasta500', 1990), own('pasta500', 2490, 'demoB')]);
+      expect(d.state.sync!.conflicts).toEqual({});
+    }
+  });
+  it('ulik pris på samme vare i samme butikk er en konflikt en voksen velger', async () => {
+    const { a, b } = await pair();
+    set(a, [own('pasta500', 1990)]);
+    await a.sync(); await b.sync();
+    set(a, [own('pasta500', 2190)]);
+    set(b, [own('pasta500', 2290)]);
+    await a.sync(); await b.sync();
+    expect(b.state.sync!.conflicts.innstillinger?.fields).toEqual(['pris:pasta500|demoA']);
+    expect(fieldText('pris:pasta500|demoA')).toMatch(/^egen pris på .+ \(.+\)$/);
+    expect(get(b)).toEqual([own('pasta500', 2290)]);
+    b.state = resolveConflict(b.state, 'innstillinger', 'theirs');
+    await b.sync(); await a.sync();
+    for (const d of [a, b]) expect(get(d)).toEqual([own('pasta500', 2190)]);
+  });
+  it('fjernet på én enhet fjernes hos den andre', async () => {
+    const { a, b } = await pair();
+    set(a, [own('pasta500', 1990)]);
+    await a.sync(); await b.sync();
+    set(b, undefined);
+    await b.sync(); await a.sync();
+    expect(get(a)).toBeUndefined();
+  });
+  it('til sammen over taket gir konflikt, ikke stille synkstopp', async () => {
+    const { a, b } = await pair();
+    const many = (p: string) => normalizeOwnPrices(Array.from({ length: 100 }, (_, i) => own(`${p}${i}`, 1000)));
+    set(a, many('a')); set(b, many('b'));
+    await a.sync(); await b.sync();
+    expect(get(b)!.length).toBe(100);
+    expect(b.state.sync!.conflicts.innstillinger?.fields.length).toBe(100);
+    expect(syncStatus(b.state, { offline: false, busy: false }, 0)).toBe('konflikt');
   });
 });

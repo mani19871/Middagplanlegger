@@ -246,5 +246,13 @@ Bygget for den lukkede piloten (fase 1, ingen KI, ingen nye synkede data).
 - Svaret fra `/api/priser` lagres ikke lokalt: uten nett i appen er Kassalapp-kjedene borte, og valgte kjeder gir ukjent pris med varsel.
 - Avklaring med Kassalapp (pilot under Hobby, lagringstid) og jurist; eierens avgjørelse om å slå på.
 
+## Egne priser (2026-12-28)
+
+Planen (`docs/plan.md`) sier at brukeren kan legge inn egen pris. **Bygget:** skjema i detaljen til hver handlelinje (også ved ukjent pris), liste over alle egne priser nederst i handlelista med «Fjern», og `withOwnPrices` (`src/engine/ownPrices.ts`) som legger prisene i katalogen før planmotoren. Status er `ordinær` med kilden «Egen pris, skrevet inn i husstanden» og datoen den ble skrevet inn. Nyeste observasjon gjelder for samme produkt og butikk, også når den egne prisen er høyere; etter 14 dager er den estimat. På en godkjent liste vises ny pris som avvik til brukeren velger. Delt i husstanden (`docs/synk.md`).
+
+**Bevis:** `src/engine/ownPrices.test.ts`, `src/engine/planner.test.ts` («regresjon: egne priser»), `src/sync/engine.test.ts`, `server/sync/api.test.ts`, `src/acceptance/egen-pris-ui.test.tsx`; prøvd i nettleser (390 px): ugyldig beløp, høyere pris, ukjent pris, godkjent liste, omlasting og fjerning.
+
+**Begrenset til:** pakningene og butikkene i katalogen (demodata), og ordinær pris (ikke tilbuds- eller medlemspris). Kvitteringer og faktisk betalt pris er ikke bygget. Skjemaet er ikke prøvd av ekte brukere.
+
 ## Hvordan kjøre kontrollen på nytt
 `npx tsc --noEmit && npx vitest run && npx vite build`. Nettleserflyten er ikke en sjekket inn test (Playwright er ikke avhengighet i repoet); stegene over kan gjentas manuelt på 420 px mot `npx tsx server/index.ts` etter bygg.

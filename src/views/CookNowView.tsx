@@ -258,7 +258,7 @@ export default function CookNowView({ state, update, ctx, week: weekProp }: Prop
                   {s.missing.map((l) => (
                     <li key={l.ingredient}>{l.name}: {amount(l.need, l.unit)}
                       <small className="sub">{l.costOre !== null
-                        ? `${l.packs > 1 ? `${l.packs} × ` : ''}${l.productName} · ${kr(l.costOre)} · ${priceStatusText(l.status, l.observed)}`
+                        ? `${l.packs > 1 ? `${l.packs} × ` : ''}${l.productName} · ${kr(l.costOre)} · ${priceStatusText(l.status, l.observed, l.source)}`
                         : 'ukjent pris'}</small></li>
                   ))}
                 </ul>

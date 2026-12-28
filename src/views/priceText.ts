@@ -1,5 +1,6 @@
 // Prisstatus i visningene: status og dato der prisen vises (regel 2: anslått, aldri løfte om sluttpris).
 import { osloDate } from '../engine/oslo';
+import { OWN_PRICE_SOURCE } from '../engine/ownPrices';
 import { isStale, MAX_PRICE_AGE_DAYS } from '../engine/prices';
 import type { PriceStatus, Store } from '../engine/types';
 import type { ChainPriceStatus } from '../prices/client';
@@ -10,8 +11,9 @@ export const norDate = (iso: string) => {
   return d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : iso;
 };
 
-/** Kort status for en prislinje, med dato når prisen bare er et estimat: «estimert pris, sist sett 17.11.2026». */
-export function priceStatusText(status: PriceStatus, observed: string | null): string {
+/** Kort status for en prislinje, med dato når prisen bare er et estimat: «estimert pris, sist sett 17.11.2026». Egen pris sier det. */
+export function priceStatusText(status: PriceStatus, observed: string | null, source?: string | null): string {
+  if (source === OWN_PRICE_SOURCE && status === 'ordinær') return `egen pris${observed ? `, ${norDate(observed)}` : ''}`;
   if (status === 'estimat') return `estimert pris${observed ? `, sist sett ${norDate(observed)}` : ''}`;
   return status === 'tilbud' ? 'tilbud' : status === 'ordinær' ? 'ordinær pris' : 'ukjent pris';
 }

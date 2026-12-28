@@ -86,7 +86,7 @@ Feilkoder: `ugyldig_forespørsel` (400/415), `for_stor` (413), `ikke_autentisert
 | Utsolgt / fant ikke (`src/engine/substitution.ts`, strøm `endring`) | Hendelseslogg, idempotent på id. Hvert valg har `prev`: valgene på linja enheten hadde sett. Gjeldende valg = de ingen andre bygger på | Valg som ikke bygger på hverandre og sier ulikt (samtidig, eller fra en enhet uten nett): **konflikt** på linja, ukjent pris og ikke «handlet» før en voksen velger i arket (nytt valg som bygger på begge). Samme utfall: ingen konflikt. Rettebytte som følger av valget går via plandokumentet og opphever godkjenningen |
 | Planversjoner (`substitution.ts`, strøm `planversjon`) | Uforanderlige øyeblikksbilder, idempotent på id, med `parents` (versjonene de bygger på) | Gjeldende versjoner for uka med samme middager og ulike fastholdte produkter (f.eks. «Bruk nye priser» på én enhet og «Behold» på en annen): **konflikt**, ingenting holdes fast, banner i appen og valg i handlelista («Bruk denne listen» gir en `valgt`-versjon som bygger på begge). Samtidige endringer oppå samme liste (samme produkter) er ingen konflikt; «Behold»-valg slås sammen |
 | Plan | Dokument, felt per dag + `approved` + `option` | Ulike dager flettes. Samme dag endret ulikt: konflikt |
-| Innstillinger | Dokument, felt per toppnivå (`eaters`, `days`, `budgetOre` …); basisvarene (`staples`) per vare (`basis:<id>`) | Ulike felt og ulike basisvarer flettes. Samme felt eller samme basisvare endret ulikt: konflikt («basisvaren Ris») |
+| Innstillinger | Dokument, felt per toppnivå (`eaters`, `days`, `budgetOre` …); basisvarene (`staples`) per vare (`basis:<id>`), egne priser (`ownPrices`) per produkt og butikk (`pris:<produkt>\|<butikk>`) | Ulike felt, ulike basisvarer og ulike egne priser flettes. Samme felt, basisvare eller egen pris endret ulikt: konflikt («basisvaren Ris») |
 
 En dokumentkonflikt holder egen verdi lokalt og sender ikke dokumentet før brukeren har valgt «Behold det som står her» eller «Bruk endringen fra Voksen 2» (Husstand-skjermen, varsel øverst i appen). Andre felt er allerede flettet. En åpen konflikt forsvinner ikke fordi den andre enheten endrer noe annet.
 
@@ -112,6 +112,13 @@ Husholdningsvarer fra tilbudsavisene måtte passe de to modellene uten at tilbud
 - **Pris og gyldighet synkes aldri.** Prisen i «Andre varer» slås opp i tilbudene appen har hentet nå (`other` i `/api/offers/lagret` eller live), etter reglene i `householdTotal`: tilbudet finnes, kjeden er valgt, gyldig på handledagen, prisen sett høyst `MAX_PRICE_AGE_DAYS` før handledagen, kjent pris og ingen vilkårsord. Ellers står linja uten pris. Henvisningen til tilbudet (Tjeks id i linje-id-en) er det samme som de eldre linjene fra «Bare legg i handlelista» har (`tilbud:<id>:…`).
 - **Ingen ny strøm, dokumenttype eller serverlagring for husstanden.** Tilbudene selv lagres bare i tilbudslageret (se under), aldri i `AppState` eller synkdata.
 - **Eldre klienter:** som for basisvarer godtar en eldre, bufret app ikke innstillinger med `householdGroups` før den er oppdatert.
+
+## Egne priser: i innstillingsdokumentet, flettet per produkt og butikk
+
+- **Hva:** ordinær hyllepris en voksen har skrevet inn på en vare i handlelista (`Settings.ownPrices`: produkt, butikk, øre og dato; ingen fritekst, ingen opplysning om hvem). Prisen er husstandens egen observasjon, ikke en pris hentet fra Tjek eller Kassalapp; de synkes fortsatt aldri.
+- **Fletting:** felt `pris:<produkt>|<butikk>`. Ulike varer eller butikker flettes uten konflikt; ulik pris på samme vare i samme butikk er en vanlig dokumentkonflikt. Høyst 150 priser; går to enheter til sammen over, blir den andre sidens nye priser konflikter, som for basisvarer.
+- **Validering:** `isValidOwnPrices` (`src/engine/ownPrices.ts`): bare de fire feltene, id-er på fast form, hele øre til og med 10 000 kr, gyldig dato, ingen dubletter. Produktet sjekkes ikke mot katalogen, så en vare som tas ut senere ikke stopper synken; ukjente id-er brukes aldri i kurven.
+- **Eldre klienter:** som for basisvarer godtar en eldre, bufret app ikke innstillinger med `ownPrices` før den er oppdatert.
 
 ## Kostkrav og allergier: bevisst pilotavgrensning
 

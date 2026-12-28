@@ -117,7 +117,8 @@ describe('Kassalapp-priser: egen lagring, ingen persondata, aldri synket (docs/k
     expect(priceFiles.length).toBeGreaterThan(0);
     for (const f of priceFiles) expect(stripComments(text(f)), f).not.toMatch(/from '[^']*(storage\/|sync\/(?!rateLimit'))[^']*'/);
     for (const f of tracked.filter((x) => /^(server\/(storage|sync)|src\/sync)\//.test(x) && code(x) && !isTest(x))) {
-      expect(stripComments(text(f)), f).not.toMatch(/from '[^']*prices[^']*'|kassal/i);
+      // Unntak: engine/ownPrices.ts er priser husstanden selv har skrevet inn (husstandsdata), ikke hentede priser.
+      expect(stripComments(text(f)), f).not.toMatch(/from '(?!\.\.\/engine\/ownPrices')[^']*prices[^']*'|kassal/i);
     }
     expect(stripComments(text('server/index.ts'))).not.toMatch(/(storage|syncApi)[^\n]*(priceStore|prices)/i);
   });

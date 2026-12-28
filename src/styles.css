@@ -162,3 +162,5 @@ main:focus { outline:none; }
 a.ghost.mail { display:inline-flex; align-items:center; min-height:44px; color:var(--ink); text-decoration:none; }
 .addr { user-select:all; overflow-wrap:anywhere; }
 .foot { flex-wrap:wrap; gap:0 12px; }
+.ownfield { display:flex; flex-direction:column; gap:4px; margin:8px 0; } .ownfield input, .ownfield select { width:100%; }
+.ownrow { display:flex; gap:8px; align-items:center; justify-content:space-between; } .ownrow > span { min-width:0; } .ownrow .ghost.sm { flex:none; min-height:44px; }

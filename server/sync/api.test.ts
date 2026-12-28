@@ -683,6 +683,16 @@ describe('basisvarer (innstillinger og strøm beholdning)', () => {
     expect((await A.pull(0)).docs.find((d) => d.name === 'innstillinger')!.body).toMatchObject({ staples: good.staples });
   });
 
+  it('egne priser lagres i innstillingsdokumentet; ukjente felt og ugyldige verdier avvises', async () => {
+    const { A, B } = await household();
+    const p = { product: 'pasta500', store: 'demoA', ore: 1990, observed: '2026-11-22' };
+    expect(await code(A.putDoc('innstillinger', 0, { ...settings, ownPrices: [p] } as never))).toBe('ok');
+    for (const ownPrices of [[{ ...p, by: 'Ola' }], [p, p], [{ ...p, ore: -1 }], [{ ...p, observed: 'i går' }], [{ ...p, product: 'fri tekst' }], 'x']) {
+      expect(await code(A.putDoc('innstillinger', 1, { ...settings, ownPrices } as never)), JSON.stringify(ownPrices)).toBe('400 ugyldig_dokument');
+    }
+    expect((await B.pull(0)).docs.find((d) => d.name === 'innstillinger')!.body).toMatchObject({ ownPrices: [p] });
+  });
+
   it('nivå-hendelser lagres én gang, ukjente felt fjernes, ugyldige nivåer og feil identitet avvises', async () => {
     const { A, B } = await household();
     const first = await A.push([nivå('n1', 'enhet-aaaa1111', { navn: 'Ola', merknad: 'allergi' })]);

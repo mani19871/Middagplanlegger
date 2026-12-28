@@ -7,6 +7,7 @@ import type { Ctx } from './planner';
 import { MAX_PRICE_AGE_DAYS } from './prices';
 import { priceIn } from './substitution';
 import { miniCatalog, miniSettings } from '../acceptance/util';
+import { withOwnPrices } from './ownPrices';
 import { recipeDeals, type OfferHint } from './deals';
 import { totalWithOffers } from './offerTotal';
 import { cookNow } from './cookNow';
@@ -724,5 +725,44 @@ describe('regresjon: egne oppskrifter omgang 2 (2026-11-26)', () => {
     const wrap = buildBasket([slot(0, 'kyllingwrap')], ['demoA'], ctx({ days: long, avoid: ['sesam'] }));
     expect(wrap.lines.find((l) => l.ingredient === 'tortilla')!.status).toBe('ukjent');
     expect(wrap.complete).toBe(false);
+  });
+});
+
+describe('regresjon: egne priser (2026-12-28)', () => {
+  const DAY = '2026-11-23';
+  const own = (product: string, store: string, ore: number, observed = '2026-11-22') => ({ product, store, ore, observed });
+  const run = (c: Catalog, prices: ReturnType<typeof own>[], shopDate = DAY, over: Partial<Settings> = {}) =>
+    buildBasket([{ day: 0, recipeId: 'r1', locked: false }], ['S1'], { catalog: withOwnPrices(c, prices, shopDate), settings: miniSettings(over), shopDate });
+
+  it('en høyere egen pris gjelder i kurven i stedet for en lavere, eldre pris i samme butikk', () => {
+    const c = miniCatalog({ prices: [['pa', 'S1', 3000], ['pb', 'S1', 2000]] });
+    const b = run(c, [own('pa', 'S1', 4990)]);
+    expect(b.lines[0]).toMatchObject({ productId: 'pa', costOre: 4990, status: 'ordinær', observed: '2026-11-22' });
+    expect(b.totalOre).toBe(6990);
+    expect(run(c, [own('pa', 'S1', 4990)])).toEqual(b);
+  });
+  it('fyller en ukjent pris, så kurven blir komplett og budsjettet kan besvares', () => {
+    const c = miniCatalog({ prices: [['pa', 'S1', 3000]] });
+    expect(budgetAnswer(run(c, []), 10_000)).toBe('ufullstendig');
+    const b = run(c, [own('pb', 'S1', 2500)]);
+    expect(b).toMatchObject({ complete: true, totalOre: 5500 });
+    expect(budgetAnswer(b, 10_000)).toBe('innenfor');
+    expect(budgetAnswer(b, 5000)).toBe('over');
+  });
+  it('blir estimat når den er mer enn 14 dager gammel på handledagen', () => {
+    const c = miniCatalog({ prices: [] });
+    expect(run(c, [own('pa', 'S1', 4990, '2026-11-09')]).lines[0].status).toBe('ordinær');
+    expect(run(c, [own('pa', 'S1', 4990, '2026-11-08')]).lines[0]).toMatchObject({ status: 'estimat', observed: '2026-11-08' });
+  });
+  it('slipper aldri en vare med uavklarte allergener gjennom allergifilteret', () => {
+    const c = miniCatalog({ prices: [] });
+    const unclear = { ...c, products: c.products.map((p) => (p.id === 'pa' ? { ...p, allergenKnown: false } : p)) };
+    expect(run(unclear, [own('pa', 'S1', 4990)], DAY, { avoid: ['melk'] }).lines[0]).toMatchObject({ status: 'ukjent', costOre: null });
+  });
+  it('en ukjent pris i den andre butikken vinner fortsatt aldri sammenligningen', () => {
+    const c = miniCatalog({ prices: [['pa', 'S2', 100]] });
+    const a = alternatives([{ day: 0, recipeId: 'r1', locked: false }], { catalog: withOwnPrices(c, [own('pa', 'S1', 9000), own('pb', 'S1', 9000)], DAY), settings: miniSettings({ maxStops: 1 }), shopDate: DAY });
+    expect(a.regular).toMatchObject({ complete: true, totalOre: 18_000 });
+    expect(a.combo?.complete ?? true).toBe(true);
   });
 });

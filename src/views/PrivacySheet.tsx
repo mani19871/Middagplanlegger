@@ -117,6 +117,7 @@ export default function PrivacySheet({ state, onClose, retentionDays }: Props) {
         <li>Ukeplanen: hvilke middager, og om lista er godkjent.</li>
         <li>Innstillinger uten allergier og kostkrav: hvem som spiser (etiketter som «Barn 1», porsjon, dager hjemme), dager og tid
           til matlaging, budsjett, butikker, antall butikkstopp, om tilbud brukes og hvilke kjeder.</li>
+        <li>Egne priser dere skriver inn: hvilken pakke og butikk, prisen og datoen.</li>
         <li>Handlelista: avkrysninger med hvem som krysset av, og egne linjer du skriver.</li>
         <li>Matskapet: kjøp, tellinger, rester, hva som er laget og «bruk noe vi har hjemme».</li>
         <li>Basisvarer: hvilke varer dere alltid vil ha hjemme (fra en fast liste, eller et eget varenavn på høyst 30 tegn),

@@ -25,6 +25,8 @@ import { householdListFacts } from '../sync/list';
 import type { NormalizedOffer } from '../offers/types';
 import { LINE_STATE, seenText, validityText } from './household/householdText';
 import { focusAfterRender } from './focus';
+import { OwnPriceCard, OwnPriceList } from './OwnPrice';
+import { OWN_PRICE_SOURCE } from '../engine/ownPrices';
 
 interface Props {
   state: AppState; update: (f: (s: AppState) => AppState) => void; record: (...e: InventoryEvent[]) => void; week: string;
@@ -219,11 +221,12 @@ export default function ListView({ state, update, record, week, basket, offerTot
           <div className="drow"><span>🍽 Dekker</span><b className="wrap">{l.covers.map(recipeName).join(', ')}</b></div>
         </div>
         {l.costOre !== null ? (
-          <div className="card"><div className="drow"><span>🏪 {storeName(l.storeId)}</span><span className={`pill ${l.status === 'estimat' ? 'warnp' : l.status === 'tilbud' ? 'up' : ''}`}>{statusText[l.status]}</span></div>
-            <p className="fine">Kilde: {l.source}, observert {l.observed ? norDate(l.observed) : 'ukjent dato'}. {priceScopeText(storeScope(l.storeId))} Prisen er anslått og kan avvike i butikken.</p>
+          <div className="card"><div className="drow"><span>🏪 {storeName(l.storeId)}</span><span className={`pill ${l.status === 'estimat' ? 'warnp' : l.status === 'tilbud' ? 'up' : ''}`}>{l.source === OWN_PRICE_SOURCE && l.status === 'ordinær' ? 'Egen pris' : statusText[l.status]}</span></div>
+            <p className="fine">Kilde: {l.source}, observert {l.observed ? norDate(l.observed) : 'ukjent dato'}. {l.source === OWN_PRICE_SOURCE ? 'Prisen er det dere selv har sett i butikken.' : priceScopeText(storeScope(l.storeId))} Prisen er anslått og kan avvike i butikken.</p>
             {ageNote && <p className="fine warntext">{ageNote}</p>}</div>
         ) : <div className="banner warn">Ingen pris funnet i valgte butikker for denne varen. Den teller ikke i summen, og kurven kan ikke bekreftes innenfor budsjett. Du kan kjøpe den hvor som helst.</div>}
         {l.costOre !== null && <div className="card total2"><span>Sum</span><strong>{kr(l.costOre)}</strong></div>}
+        <OwnPriceCard key={l.ingredient} line={l} state={state} update={update} products={catalog.products} storeIds={basket.storeIds} storeName={storeName} approved={!!kit?.pin} />
         {markable(l) && <PurchaseCard l={l} p={purchaseOf(l)} week={week} record={record} who={(bys) => whoList(state, bys)} />}
         {oosButton(l)}
         {sheet}
@@ -270,7 +273,7 @@ export default function ListView({ state, update, record, week, basket, offerTot
                       <input type="checkbox" aria-label={checkLabel(l.name, key)} checked={isChecked(key)} onChange={() => toggle(key)} />
                       <button className="main" onClick={() => setDetail(l)}>
                         <b>{lineText(l)}</b>
-                        <small>{l.productId ? `${amount(l.packs * l.packSize, l.unit)} · ${kr(l.costOre ?? 0)} · ${priceStatusText(l.status, l.observed)}` : 'ukjent pris'}</small>
+                        <small>{l.productId ? `${amount(l.packs * l.packSize, l.unit)} · ${kr(l.costOre ?? 0)} · ${priceStatusText(l.status, l.observed, l.source)}` : 'ukjent pris'}</small>
                         <small className="allergen">{productAllergenText(l.productId, catalog)}</small>
                         {who(key)}
                         {boughtPill(purchaseOf(l), l)}
@@ -299,6 +302,7 @@ export default function ListView({ state, update, record, week, basket, offerTot
         endringer gjort uten nett sendes når enheten er på nett igjen. «Marker som handlet» lagrer et kjøp i matskapet, også uten nett.
         Et kjøp registreres én gang selv om det trykkes to ganger eller to voksne markerer samme vare; er dere uenige om antall, må det bekreftes.
         Et kjøp betyr ikke at middagen er laget. Trykk på en vare for å se hvorfor den koster det den gjør.</p>
+      <OwnPriceList state={state} update={update} products={catalog.products} storeName={storeName} shopDay={houseDay} />
       <button className="ghost" onClick={resetChecks}>Nullstill avkrysninger</button>
     </>
   );

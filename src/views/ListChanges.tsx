@@ -133,7 +133,7 @@ export function ChangeSheet({ line, kit, blocked, onClose }: { line: AdjustedLin
             <button key={o.product.id} className="ghost bigbtn choice"
               onClick={() => done(substituteEvent(line, kit.week, o.product.id, stamp()), 'erstatning', `${shown} utsolgt → ${o.product.name}`)}>
               <b>{o.packs} × {o.product.name}</b>
-              <small>{amount(o.packs * o.packSize, line.unit)} · {kr(o.costOre)} · {priceStatusText(o.obs.status, o.obs.observed)}
+              <small>{amount(o.packs * o.packSize, line.unit)} · {kr(o.costOre)} · {priceStatusText(o.obs.status, o.obs.observed, o.obs.source)}
                 {' · '}{o.deltaOre === null ? 'kan ikke sammenlignes (kurven har ukjent pris)' : `${krSigned(o.deltaOre)} på handelen`}</small>
               {o.newAllergens.length > 0 && <small className="warntext">⚠ Inneholder {o.newAllergens.map((a) => ALLERGEN_LABEL[a]).join(', ')}, som ikke er oppgitt for retten.</small>}
               {o.allergenUnknown && <small className="warntext">⚠ Innholdet er ikke avklart. Sjekk pakningen.</small>}
