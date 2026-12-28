@@ -1,7 +1,7 @@
 // Prisstatus i visningene: status og dato der prisen vises (regel 2: anslått, aldri løfte om sluttpris).
 import { osloDate } from '../engine/oslo';
 import { isStale, MAX_PRICE_AGE_DAYS } from '../engine/prices';
-import type { PriceStatus } from '../engine/types';
+import type { PriceStatus, Store } from '../engine/types';
 import type { ChainPriceStatus } from '../prices/client';
 
 /** ÅÅÅÅ-MM-DD (eller ISO-tid) som «17.11.2026». Ukjent format vises som det er. */
@@ -14,6 +14,14 @@ export const norDate = (iso: string) => {
 export function priceStatusText(status: PriceStatus, observed: string | null): string {
   if (status === 'estimat') return `estimert pris${observed ? `, sist sett ${norDate(observed)}` : ''}`;
   return status === 'tilbud' ? 'tilbud' : status === 'ordinær' ? 'ordinær pris' : 'ukjent pris';
+}
+
+/** Hva prisen gjelder for (geografisk omfang, regel 2). Ukjent butikk: omfanget er ikke kjent. */
+export function priceScopeText(scope: Store['scope'] | null): string {
+  if (scope === 'utsalg') return 'Prisen gjelder dette utsalget.';
+  if (scope === 'region') return 'Prisen gjelder regionen, ikke nødvendigvis akkurat din butikk.';
+  if (scope === 'kjede') return 'Prisen gjelder kjeden, ikke nødvendigvis akkurat din butikk.';
+  return 'Hvilke butikker prisen gjelder for, er ikke kjent.';
 }
 
 /** Forklaring når prisen er et estimat fordi observasjonen er for gammel (samme grense som motoren). */

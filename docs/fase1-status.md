@@ -103,7 +103,7 @@ Funn fra kjøringen:
 **Bør fikses**
 - Lagre prisgrunnlag, handledag, tilbud og regelversjon sammen med uka (funn 4), så en rapportert feil kan gjenskapes.
 - «Tilbud nå»: paginering eller grense, og rett 28 px overflyt på 420 px.
-- Vis omfang (utsalg/region/kjede) og «anslått» på hver handlelinje og i detaljvisningen.
+- ~~Vis omfang (utsalg/region/kjede) og «anslått» i detaljvisningen~~ Rettet 2026-12-28: «Hvorfor … kr?» sier om prisen gjelder utsalget, regionen eller kjeden (`priceScopeText`, testet).
 - Merk ekte Tjek-tilbud og demopriser tydeligere som ulike kilder i samme skjerm.
 - Nullstill åpen utgave når brukeren trykker på den aktive fanen; unik id for manuelle linjer (funn 7).
 - La «Slett lokale data» være synlig også før første plan.

@@ -170,6 +170,28 @@ docker volume ls | grep -E 'husvett|middagsplanlegger'                         #
 
 ---
 
+### 0C. Snarveien: gjør ferdig serveren med ett skript (2026-12-28)
+
+[`drift/ferdigstill.sh`](drift/ferdigstill.sh) gjør avsnitt 5, 6A, 9.2 og timerne i 9B for vei A. Det er trygt å kjøre flere ganger: det som finnes, beholdes, og ingenting slettes. Det viser aldri hemmeligheter eller IP-adresser. Logg inn på serveren som en bruker med `sudo` (`husvett-drift` utløp etter planen 22.12.2026; bruk ellers `mani`), og kjør:
+
+```sh
+cd /srv/husvett/middagsplanlegger
+sudo -u "$(stat -c %U .)" git fetch origin
+sudo -u "$(stat -c %U .)" git checkout claude/project-thread-bfquta
+cd docs/drift && sudo ./ferdigstill.sh
+```
+
+1. **Første kjøring** lager `SYNC_SECRET`, finner `PUBLIC_BIND_IP` og starter appen. Peker DNS fortsatt på webhotellet, startes ikke Caddy, og skriptet sier hvilke oppføringer som må endres.
+2. **Endre DNS** hos one.com (avsnitt 4): A for `@` og `www` til serverens IPv4, og fjern AAAA for begge. E-postoppføringene skal stå urørt.
+3. **Lag backup-nøkkelen** på en PC (9.1). Bare den offentlige linjen (`age1…`) skal på serveren.
+4. **Kjør på nytt:** `sudo ./ferdigstill.sh --backup-nokkel age1…`. Skriptet starter Caddy, henter sertifikat, tar en prøvekopi og slår på daglig kopi og driftsstatus. `sudo ./ferdigstill.sh --sjekk` viser når som helst hva som mangler, uten å endre noe.
+
+Skriptet stopper med forklaring i stedet for å gjette når det finnes et annet datavolum (0B), når serveren bare har en intern adresse, når port 80/443 er opptatt, og når `.env.drift` er satt opp for vei B. **Gjenstår for hånd etterpå:** kopi utenfor serveren (9.4), gjenopprettingsøvelsen (9.5) og kontroll utenfra (8).
+
+**Prøvd 2026-12-28:** `npm run check:ferdigstill` (falske programmer), og hele løpet i sandkassen med ekte Docker 29.10, ekte Caddy, ekte `age` og imaget bygget fra `Dockerfile`: gammel DNS, riktig DNS, prøvekopi, `--sjekk` og `driftstatus.sh` uten feil. **Ikke prøvd:** eierens server, ekte DNS og Let's Encrypt (sandkassen brukte `localhost` og Caddys eget sertifikat), og timerne under ekte systemd.
+
+---
+
 ## 1. Les tilstanden (bare lesing, endrer ingenting)
 
 Kommandoene under **endrer ingenting** på serveren. Kjør dem i rekkefølge og skriv ned svarene (uten IP-adresser i noe som deles). Resultatet avgjør veien videre (avsnitt 2).

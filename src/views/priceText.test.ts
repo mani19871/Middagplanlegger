@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { norDate, priceCoverageText, priceStatusText, staleNote } from './priceText';
+import { norDate, priceCoverageText, priceStatusText, staleNote, priceScopeText } from './priceText';
+import { storeScope } from './ListView';
 import { priceAgeDays } from '../engine/prices';
 
 describe('prisstatus i visningene (E7)', () => {
@@ -49,5 +50,21 @@ describe('priceCoverageText (Kassalapp)', () => {
       'Coop (alle formater): ingen pris (ukjent).',
     ]);
     expect(t.join(' ')).not.toMatch(/dagens pris/i);
+  });
+});
+
+describe('priceScopeText (hva prisen gjelder for, regel 2)', () => {
+  it('sier utsalg, region eller kjede, og at ukjent omfang er ukjent', () => {
+    expect(priceScopeText('utsalg')).toBe('Prisen gjelder dette utsalget.');
+    expect(priceScopeText('region')).toMatch(/regionen, ikke nødvendigvis akkurat din butikk/);
+    expect(priceScopeText('kjede')).toMatch(/kjeden, ikke nødvendigvis akkurat din butikk/);
+    expect(priceScopeText(null)).toMatch(/ikke kjent/);
+  });
+  it('omfanget kommer fra butikken; Kassalapp-priser gjelder alltid kjeden; ukjent butikk er ukjent', () => {
+    expect(storeScope('demoA')).toBe('utsalg');
+    expect(storeScope('demoB')).toBe('region');
+    expect(storeScope('kassalapp:MENY')).toBe('kjede');
+    expect(storeScope('finnes-ikke')).toBeNull();
+    expect(storeScope(null)).toBeNull();
   });
 });

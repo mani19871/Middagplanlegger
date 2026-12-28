@@ -7,10 +7,10 @@ import { lineStates, purchaseLineId, type InventoryEvent, type PurchaseState } f
 import type { Basket, BasketLine } from '../engine/types';
 import { amount, kr } from '../engine/format';
 import { catalog } from '../data/catalog';
-import { kassalappStoreName } from '../prices/client';
+import { KASSALAPP_STORE_PREFIX, kassalappStoreName } from '../prices/client';
 import { DEPT_EMOJI, ING_EMOJI } from './art';
 import { shopDate } from './dates';
-import { norDate, priceStatusText, staleNote } from './priceText';
+import { norDate, priceScopeText, priceStatusText, staleNote } from './priceText';
 import OfferTotalNote from './OfferTotalNote';
 import type { OfferTotal } from '../engine/offerTotal';
 import { ChangePill, ChangeSheet, ChangesNote, DriftBanner, HistoryView, markable, SkippedLines, VersionConflictBanner, type ChangeKit } from './ListChanges';
@@ -46,6 +46,8 @@ interface Props {
 const statusText: Record<BasketLine['status'], string> = { ordinær: 'Ordinær pris', tilbud: 'Tilbud', estimat: 'Estimert pris', ukjent: 'Ukjent pris' };
 // Kassalapp-kjeder (kassalapp:<kjede>) står ikke i den faste katalogen; navnet leses av id-en.
 const storeName = (id: string | null) => catalog.stores.find((s) => s.id === id)?.name ?? kassalappStoreName(id) ?? 'Ukjent butikk';
+/** Omfanget (utsalg, region, kjede) til butikken prisen er fra. Kassalapp-priser gjelder alltid kjeden. */
+export const storeScope = (id: string | null) => catalog.stores.find((s) => s.id === id)?.scope ?? (id?.startsWith(KASSALAPP_STORE_PREFIX) ? 'kjede' as const : null);
 const recipeName = (id: string) => catalog.recipes.find((r) => r.id === id)?.name ?? id;
 /** Kjøpshendelse for en handlelinje. Linje-id-en gjør at to voksne som markerer samme linje gir ett kjøp. */
 export function purchaseEvent(l: BasketLine, week: string, packs?: number): InventoryEvent {
@@ -218,7 +220,7 @@ export default function ListView({ state, update, record, week, basket, offerTot
         </div>
         {l.costOre !== null ? (
           <div className="card"><div className="drow"><span>🏪 {storeName(l.storeId)}</span><span className={`pill ${l.status === 'estimat' ? 'warnp' : l.status === 'tilbud' ? 'up' : ''}`}>{statusText[l.status]}</span></div>
-            <p className="fine">Kilde: {l.source}, observert {l.observed ? norDate(l.observed) : 'ukjent dato'}. Prisen er anslått og kan avvike i butikken.</p>
+            <p className="fine">Kilde: {l.source}, observert {l.observed ? norDate(l.observed) : 'ukjent dato'}. {priceScopeText(storeScope(l.storeId))} Prisen er anslått og kan avvike i butikken.</p>
             {ageNote && <p className="fine warntext">{ageNote}</p>}</div>
         ) : <div className="banner warn">Ingen pris funnet i valgte butikker for denne varen. Den teller ikke i summen, og kurven kan ikke bekreftes innenfor budsjett. Du kan kjøpe den hvor som helst.</div>}
         {l.costOre !== null && <div className="card total2"><span>Sum</span><strong>{kr(l.costOre)}</strong></div>}

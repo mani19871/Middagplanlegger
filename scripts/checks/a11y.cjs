@@ -83,7 +83,8 @@ const unnamed = (p) => p.evaluate(() => {
     bad = await unnamed(p); ok(bad.length === 0, `${w}px Husstand med Hjelp: alle kontroller har navn ${bad.join(' | ')}`); await scrollOk('Husstand med Hjelp');
     await p.getByRole('button', { name: 'Vis introduksjonen igjen' }).focus(); await p.keyboard.press('Enter');
     f0 = await focused(p); ok(f0 === 'h2:Velkommen til Husvett', `«Vis introduksjonen igjen»: fokus på første steg (${f0})`);
-    for (let i = 0; i < 4; i++) { await intro.getByRole('button', { name: /Neste/ }).focus(); await p.keyboard.press('Enter'); }
+    // Vent til fokus er flyttet til stegets overskrift (requestAnimationFrame) før neste trykk, ellers tar overskriften Enter-trykket.
+    for (let i = 0; i < 4; i++) { await intro.getByRole('button', { name: /Neste/ }).focus(); await p.keyboard.press('Enter'); await focused(p); }
     ok(await intro.getByText('Steg 5 av 5').count() === 1 && await intro.getByRole('button', { name: /Neste/ }).count() === 0, 'introduksjon: siste steg har «Ferdig», ikke «Neste»');
     await intro.getByRole('button', { name: 'Ferdig' }).focus(); await p.keyboard.press('Enter');
     f0 = await focused(p); ok(await intro.count() === 0 && f0 === 'button:Vis introduksjonen igjen', `«Ferdig» lukker, fokus tilbake på knappen som åpnet (${f0})`);

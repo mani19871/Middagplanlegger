@@ -22,6 +22,7 @@
     "priser:dekning": "tsx scripts/priser-dekning.ts",
     "check:backup": "node scripts/checks/backup-restore.mjs",
     "check:driftstatus": "node scripts/checks/driftstatus.mjs",
+    "check:ferdigstill": "node scripts/checks/ferdigstill.mjs",
     "check:prod": "npm run build && npm run build:server && npm run smoke:server && BUILT_SERVER=1 node scripts/checks/csp.cjs && BUILT_SERVER=1 node scripts/checks/pwa.cjs && BUILT_SERVER=1 node scripts/e2e-sync.mjs"
   },
   "dependencies": {

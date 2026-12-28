@@ -23,7 +23,9 @@ let fails = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FEIL'} ${m}`)
     const after = await p.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname));
     ok(!after.some((u) => u.startsWith('/api/')), '/api/ (tilbudsdata) lagres ikke i cache');
     await ctx.setOffline(true);
+    await p.close(); // bare én fane bruker appen om gangen (V7, src/singleTab.ts); ellers viser den nye fanen «Åpen i en annen fane»
     const p2 = await ctx.newPage(); await p2.goto(URL_);
+    await p2.getByRole('tab', { name: 'Handleliste' }).waitFor({ timeout: 5000 }).catch(() => {});
     ok(await p2.getByRole('heading', { name: /Denne uka|Familien|Ukeplan|plan/i }).first().isVisible().catch(() => false) || (await p2.locator('#root').innerText()).length > 50, 'appen åpner frakoblet');
     ok(await p2.getByRole('tab', { name: 'Handleliste' }).isVisible(), 'faner vises frakoblet');
     await b.close();
